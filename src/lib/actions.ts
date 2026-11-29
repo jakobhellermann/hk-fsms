@@ -236,6 +236,7 @@ const COSMETIC = new RegExp(
 			'DoCameraShake.*',
 			'DoSpriteFlash.*',
 			'FadeAudio.*',
+			'FadeNestedFadeGroup',
 			'FadeOutTransitionAudioFaders',
 			'Flicker',
 			'ForceHeroFootstepSound',
