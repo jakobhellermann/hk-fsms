@@ -14,7 +14,7 @@ content-addressed JSON store produced by the indexer in `indexer/` (run `just in
 - `pnpm fmt` / `pnpm fmt:check` — oxfmt (config in `.oxfmtrc.json`; formats `.svelte` too via `svelte: true`).
 - `pnpm lint` — oxlint.
 - `just index` — run the Rust indexer (`indexer/`) to generate `static/data/<game>/` for versions
-  without an `index.json` yet; `just index --force` rebuilds all (after model/indexer changes).
+  without an `index.json` yet; `just clean` first to rebuild all (after model/indexer changes).
 
 Run `pnpm fmt` and keep `check`/`lint` clean before committing. Commit often with short messages
 (this repo uses jj; no co-author/AI trailers).
