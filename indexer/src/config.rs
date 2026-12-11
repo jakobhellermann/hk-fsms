@@ -60,3 +60,18 @@ pub fn to_compact_json(entries: &[Entry]) -> Vec<u8> {
     }
     serde_json::to_vec(&Compact { f: files, e: rows }).expect("compact index serializes")
 }
+
+/// Content hashes (models and hierarchies) referenced by a compact `index.json`.
+pub fn compact_hashes(json: &[u8]) -> serde_json::Result<Vec<String>> {
+    #[derive(Deserialize)]
+    struct Compact {
+        e: Vec<(usize, String, String, String, Option<String>)>,
+    }
+    let compact: Compact = serde_json::from_slice(json)?;
+
+    Ok(compact
+        .e
+        .into_iter()
+        .flat_map(|(_, _, _, hash, hierarchy)| std::iter::once(hash).chain(hierarchy))
+        .collect())
+}

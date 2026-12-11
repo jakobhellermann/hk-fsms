@@ -1,9 +1,9 @@
 _default:
     @just --list
 
-# regenerate all data (index + scenes + content)
-index:
-	cargo run --release --quiet --manifest-path indexer/Cargo.toml
+# index versions missing from static/data (--force: rebuild all), then pack
+index *args:
+	cargo run --release --quiet --manifest-path indexer/Cargo.toml -- {{args}}
 	just pack-data
 
 # pack static/data/<slug>/ → static/data/<slug>.tar.zst (solid archive, for git)

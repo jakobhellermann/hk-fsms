@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Mutex;
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 
 use config::Config;
 
@@ -17,6 +17,14 @@ use config::Config;
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 fn main() -> Result<()> {
+    let mut force = false;
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--force" => force = true,
+            _ => bail!("unknown argument {arg:?} (expected --force)"),
+        }
+    }
+
     let config: Config = serde_json::from_str(
         &std::fs::read_to_string("indexer/config.json").context("config.json")?,
     )?;
@@ -42,18 +50,24 @@ fn main() -> Result<()> {
                 game.versions.len()
             );
 
+            let out_dir = game_dir.join(&version.version);
+            let index_path = out_dir.join("index.json");
+            if !force && index_path.exists() {
+                let index = std::fs::read(&index_path)?;
+                let hashes = config::compact_hashes(&index)
+                    .with_context(|| format!("{}", index_path.display()))?;
+                written.lock().unwrap().extend(hashes);
+                eprintln!("already indexed, skipping (--force to rebuild)");
+                continue;
+            }
+
             let depot_dir = Path::new(&config.root)
                 .join(game.appid.to_string())
                 .join(game.depot.to_string())
                 .join(&version.manifest);
             let result = scan::scan_game(&depot_dir, &content_dir, &written)?;
 
-            let out_dir = game_dir.join(&version.version);
             std::fs::create_dir_all(&out_dir)?;
-            std::fs::write(
-                out_dir.join("index.json"),
-                config::to_compact_json(&result.entries),
-            )?;
             std::fs::write(
                 out_dir.join("scenes.json"),
                 serde_json::to_vec_pretty(&result.scene_names)?,
@@ -62,6 +76,8 @@ fn main() -> Result<()> {
                 out_dir.join("tooltips.json"),
                 serde_json::to_vec(&result.tooltips)?,
             )?;
+            // Written last: its presence marks the version as complete.
+            std::fs::write(&index_path, config::to_compact_json(&result.entries))?;
 
             let distinct: BTreeSet<&str> = result.entries.iter().map(|e| e.hash.as_str()).collect();
             eprintln!(
