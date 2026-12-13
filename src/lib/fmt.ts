@@ -30,6 +30,8 @@ export interface Token {
 	event?: string;
 	/** name of the action param this token is the whole value of */
 	param?: string;
+	/** the FsmTemplate this token names, for linking to it */
+	template?: ObjectRef;
 }
 
 const tokenText = (toks: Token[]) => toks.map((t) => t.text).join('');
@@ -184,7 +186,10 @@ function fmtCurve(c: Curve): string {
 }
 
 function templateTokens(t: TemplateControl): Token[] {
-	const out: Token[] = [{ text: `template=${t.template}` }];
+	const out: Token[] = [
+		{ text: 'template=' },
+		{ text: fmtObjectRef(t.template), template: t.template }
+	];
 	const section = (label: string, es: VarOverride[], arrow: string) => {
 		if (!es.length) return;
 		out.push({ text: ` ${label}[` });

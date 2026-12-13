@@ -12,8 +12,12 @@
 		type GlobalAnchor
 	} from '$lib/anchor';
 	import StateBody from './StateBody.svelte';
+	import { getContext } from 'svelte';
+	import { TEMPLATE_LINKS, type TemplateLinks } from '$lib/templates';
 
 	let { model, tooltips = {} }: { model: FsmModel; tooltips?: Tooltips } = $props();
+
+	const templateLinks = getContext<TemplateLinks | undefined>(TEMPLATE_LINKS);
 
 	let root = $state<HTMLElement>();
 	let flash = $state<FsmAnchor | null>(null);
@@ -139,7 +143,11 @@
 		<div class="cmt">// component disabled: this FSM does not run until something enables it</div>
 	{/if}
 	{#if model.template_name}
-		<div class="cmt">// uses template: {model.template_name}</div>
+		{@const href = templateLinks?.named(model.template_name)}
+		<div class="cmt">
+			// uses template: {#if href}<a {href}>{model.template_name}</a
+				>{:else}{model.template_name}{/if}
+		</div>
 	{/if}
 	<div><span class="kw">fsm</span> <span class="name">{model.name}</span> {'{'}</div>
 	<div class="i1"><span class="kw">start</span> {@render stateRef(model.start_state)}</div>

@@ -153,7 +153,7 @@ export interface Call {
 }
 
 export interface TemplateControl {
-	template: number;
+	template: ObjectRef;
 	inputs: VarOverride[];
 	outputs: VarOverride[];
 	overrides: VarOverride[];
@@ -209,6 +209,7 @@ export interface IndexEntry {
 	id: number;
 	file: string;
 	name: string;
+	/** empty for an FsmTemplate asset, which has no GameObject */
 	game_object: string;
 	hash: string;
 	/** content hash of the owner's collider hierarchy; null if it has no colliders */

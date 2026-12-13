@@ -12,8 +12,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context as _, Result};
-use playmakerfsm::component::ComponentFsm;
+use playmakerfsm::component::{ComponentFsm, decode_template};
 use playmakerfsm::files;
+use playmakerfsm::raw::FsmTemplate;
 use rabex_env::qualify::Qualifier;
 use rabex_env::rabex::objects::pptr::PathId;
 use rabex_env::rabex::tpk::TpkTypeTreeBlob;
@@ -117,9 +118,46 @@ pub fn scan_game(
 
     let entries: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
+    let write_content = |json: &[u8]| -> Result<String> {
+        let mut hasher = DefaultHasher::new();
+        json.hash(&mut hasher);
+        let hash = format!("{:016x}", hasher.finish());
+        if written.lock().unwrap().insert(hash.clone()) {
+            std::fs::write(content_dir.join(format!("{hash}.json")), json)?;
+        }
+        Ok(hash)
+    };
+
+    // A template is an entry without a GameObject, named after the template.
+    let scan_templates =
+        |file_label: &str, handle: &rabex_env::handle::SerializedFileHandle| -> Result<()> {
+            let Ok(templates) = handle.scripts::<FsmTemplate>("FsmTemplate") else {
+                return Ok(());
+            };
+            let mut local = Vec::new();
+            for template in templates {
+                let path_id = template.path_id();
+                let template = template.read()?;
+                let mut model = decode_template(handle, &template);
+                game.apply(&mut model);
+                local.push(Entry {
+                    file: file_label.to_string(),
+                    path_id,
+                    name: template.m_Name.clone(),
+                    game_object: String::new(),
+                    hash: write_content(&serde_json::to_vec(&model)?)?,
+                    hierarchy: None,
+                });
+            }
+            entries.lock().unwrap().extend(local);
+            Ok(())
+        };
+
     let scan = |file_label: String,
                 handle: &rabex_env::handle::SerializedFileHandle|
      -> Result<()> {
+        scan_templates(&file_label, handle)?;
+
         // `scripts` reports "not in this file" as an error, and most files hold
         // no FSM at all.
         let Ok(scripts) = handle.scripts::<MonoBehaviour>("PlayMakerFSM") else {
@@ -130,16 +168,6 @@ pub fn scan_game(
         let mut owners = Vec::new();
         let mut refs: Vec<Vec<String>> = Vec::new();
         let mut fsms: HashMap<PathId, FsmInfo> = HashMap::new();
-
-        let write_content = |json: &[u8]| -> Result<String> {
-            let mut hasher = DefaultHasher::new();
-            json.hash(&mut hasher);
-            let hash = format!("{:016x}", hasher.finish());
-            if written.lock().unwrap().insert(hash.clone()) {
-                std::fs::write(content_dir.join(format!("{hash}.json")), json)?;
-            }
-            Ok(hash)
-        };
 
         for mb in scripts {
             let path_id = mb.path_id();

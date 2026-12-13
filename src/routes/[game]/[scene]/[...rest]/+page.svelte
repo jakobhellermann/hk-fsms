@@ -16,6 +16,8 @@
 	} from '$lib/data';
 	import type { IndexEntry } from '$lib/model';
 	import FsmDetail from '$lib/views/FsmDetail.svelte';
+	import { setContext } from 'svelte';
+	import { TEMPLATE_LINKS, type TemplateLinks, findTemplate } from '$lib/templates';
 
 	const gameRef = $derived(parseGameRef(page.params.game));
 	const query = $derived(page.url.searchParams.get('q') ?? '');
@@ -55,6 +57,25 @@
 	};
 	const fsmHref = (e: IndexEntry) =>
 		`${base}/${gameSegment(gameRef)}/${fsmSegments(entries, sceneNames, e).map(encodePath).join('/')}`;
+
+	const templateHref = (file: string | null, name: string) => {
+		const e = findTemplate(entries, file, name);
+		return e && fsmHref(e);
+	};
+	setContext<TemplateLinks>(TEMPLATE_LINKS, {
+		ref: (r, model) => {
+			if (r.target.kind !== 'Loose' || r.target.target.name == null) return undefined;
+			// a reference without a file points into the file the FSM was decoded from, which for a
+			// templated FSM is its template's
+			const file =
+				r.file ??
+				(model.template_name != null
+					? findTemplate(entries, null, model.template_name)?.file
+					: scene);
+			return file === undefined ? undefined : templateHref(file, r.target.target.name);
+		},
+		named: (name) => templateHref(null, name)
+	});
 
 	type TreeNode = { name: string; children: Map<string, TreeNode>; fsms: IndexEntry[] };
 	const newNode = (name: string): TreeNode => ({ name, children: new Map(), fsms: [] });

@@ -23,7 +23,8 @@ Run `pnpm fmt` and keep `check`/`lint` clean before committing. Commit often wit
 
 - Lives in `static/data/<game>/`: `versions.json` (indexed versions, oldest first), one
   `<version>/` directory per version holding `index.json` (compact: file table `f` plus one
-  `[fileIndex, name, game_object, hash, hierarchy]` tuple per FSM in `e`), `scenes.json` (`{file: scene_name}` map) and `tooltips.json`
+  `[fileIndex, name, game_object, hash, hierarchy]` tuple per FSM in `e`; an `FsmTemplate` asset is an
+  entry with an empty `game_object`, which `RunFSM` actions and templated FSMs link to via `templates.ts`), `scenes.json` (`{file: scene_name}` map) and `tooltips.json`
   (`{class → {tip?, params?}}`, keyed by full `Action.class` — PlayMaker `[Tooltip]` help shown as
   hover text in the views), plus a `content/<hash>.json` store shared across all versions (the
   serialized model, deduped by content hash). The store also holds the collider hierarchies

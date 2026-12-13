@@ -198,7 +198,10 @@ fn dump_game(slug: &str, data_dir: &Path, out_dir: &Path) -> Result<usize> {
         ];
         for e in entries {
             let s = scenes.get(&e.file).map(|s| s.as_str()).unwrap_or(&e.file);
-            header.push(format!("#   {s} / {}", e.game_object));
+            header.push(match e.game_object.as_str() {
+                "" => format!("#   {s} (FsmTemplate)"),
+                go => format!("#   {s} / {go}"),
+            });
         }
         header.push(String::new());
 

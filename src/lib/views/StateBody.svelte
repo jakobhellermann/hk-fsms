@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { COLLIDER_LINKS, type ColliderLinks, linkTargets } from '$lib/colliders';
+	import { TEMPLATE_LINKS, type TemplateLinks } from '$lib/templates';
 
 	// renders one state's actions + transitions as pseudocode lines, shared by the full PseudoView and
 	// the graph's state-preview sidebar. `onnavigate` is how each host follows a state reference
@@ -51,6 +52,7 @@
 	}
 
 	const colliderLinks = getContext<ColliderLinks | undefined>(COLLIDER_LINKS);
+	const templateLinks = getContext<TemplateLinks | undefined>(TEMPLATE_LINKS);
 
 	// keeps each action's index, which anchors (`#State/N`) and the flash refer to
 	const shownActions = $derived(
@@ -104,6 +106,12 @@
 						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && onnavigate(target)}
 						>{t.text}</span
 					>{:else}<span class={t.cls} title={tokenTitle(t)}>{t.text}</span
+					>{/if}{:else if t.template}{@const href = templateLinks?.ref(
+					t.template,
+					model
+				)}{#if href}<a class={t.cls} {href} title="open the template">{t.text}</a>{:else}<span
+						class={t.cls}
+						title={tokenTitle(t)}>{t.text}</span
 					>{/if}{:else if t.cls === 'act'}<a
 					class="act"
 					href="{base}/{page.params.game}/source/{encodeURIComponent(a.class)}"
