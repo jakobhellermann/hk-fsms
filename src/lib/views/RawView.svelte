@@ -26,6 +26,8 @@
 	let globalsEl = $state<HTMLElement>();
 	let flash = $state<FsmAnchor | null>(null);
 	let flashGlobal = $state<GlobalAnchor | null>(null);
+	// the row the URL fragment points at, whose gutter stays visible
+	let anchored = $state<FsmAnchor | GlobalAnchor | null>(null);
 	function flashAnchor(a: FsmAnchor | GlobalAnchor) {
 		if ('event' in a) {
 			flash = null;
@@ -45,6 +47,7 @@
 			model.global_transitions,
 			location.hash
 		);
+		anchored = null;
 		if (!a) return;
 		if ('event' in a) {
 			const el = globalsEl?.querySelector(
@@ -53,6 +56,7 @@
 			if (el instanceof HTMLElement) {
 				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 				flashAnchor(a);
+				anchored = a;
 			}
 			return;
 		}
@@ -65,20 +69,23 @@
 		const el = line ?? statesEl?.querySelector(`[data-state="${CSS.escape(a.state)}"]`);
 		if (el instanceof HTMLElement) {
 			el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			flashAnchor(line ? a : { state: a.state, action: null });
+			anchored = line ? a : { state: a.state, action: null };
+			flashAnchor(anchored);
 		}
 	}
 	function linkAnchor(state: string, action: number | null) {
 		const url = anchorUrl('raw', anchorFragment(state, action));
 		history.replaceState(history.state, '', url);
 		void copyText(url);
-		flashAnchor({ state, action });
+		anchored = { state, action };
+		flashAnchor(anchored);
 	}
 	function linkGlobal(t: { event: string; to_state: string }) {
 		const url = anchorUrl('raw', globalFragment(model.global_transitions, t));
 		history.replaceState(history.state, '', url);
 		void copyText(url);
-		flashAnchor({ event: t.event, target: t.to_state });
+		anchored = { event: t.event, target: t.to_state };
+		flashAnchor(anchored);
 	}
 	$effect(() => {
 		void model;
@@ -110,6 +117,10 @@
 				data-gt-event={t.event}
 				data-gt-target={t.to_state}
 				class:flash={flashGlobal?.event === t.event && flashGlobal.target === t.to_state}
+				class:anchored={anchored != null &&
+					'event' in anchored &&
+					anchored.event === t.event &&
+					anchored.target === t.to_state}
 			>
 				on <span class="event">{t.event}</span> -> <span class="state">{t.to_state}</span><button
 					class="anch"
@@ -126,7 +137,14 @@
 	<h2>States</h2>
 	{#each model.states as s (s.name)}
 		<div class="state-block" data-state={s.name}>
-			<div class="state-head" class:flash={flash?.state === s.name && flash.action == null}>
+			<div
+				class="state-head"
+				class:flash={flash?.state === s.name && flash.action == null}
+				class:anchored={anchored != null &&
+					'state' in anchored &&
+					anchored.state === s.name &&
+					anchored.action == null}
+			>
 				{#if s.is_start}<span class="dim" title={glossary.startState}>*</span>{/if}
 				<span class="state">{s.name}</span><button
 					class="anch"
@@ -146,6 +164,10 @@
 					class="action"
 					class:disabled={!a.enabled}
 					class:flash={flash?.state === s.name && flash.action === i + 1}
+					class:anchored={anchored != null &&
+						'state' in anchored &&
+						anchored.state === s.name &&
+						anchored.action === i + 1}
 					data-anchor={`${s.name}/${i + 1}`}
 				>
 					<div class="action-head">
@@ -282,7 +304,8 @@
 		width: 36px;
 	}
 	.anch:hover,
-	.anch:focus-visible {
+	.anch:focus-visible,
+	.anchored .anch {
 		opacity: 1;
 	}
 	.anch:hover {

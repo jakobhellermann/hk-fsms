@@ -14,7 +14,7 @@
 	import type { FsmModel } from '$lib/model';
 	import type { Tooltips } from '$lib/tooltips';
 	import { computeLayout, type EdgeStyle, type LayoutCfg } from '$lib/graph/layout';
-	import { anchorFragment, anchorUrl, copyText, resolveAnchor } from '$lib/anchor';
+	import { anchorFragment, anchorUrl, copyText, resolveAnchor, type FsmAnchor } from '$lib/anchor';
 	import GraphSvg from '$lib/graph/GraphSvg.svelte';
 	import StateBody from './StateBody.svelte';
 	import { PanZoom } from '$lib/panzoom.svelte';
@@ -54,6 +54,7 @@
 		selected ? (model.states.find((s) => s.name === selected) ?? null) : null
 	);
 	function select(name: string | null, keepHash = false) {
+		if (!keepHash) anchored = null;
 		const p = new URLSearchParams(page.url.searchParams);
 		if (name) p.set('state', name);
 		else p.delete('state');
@@ -70,6 +71,8 @@
 	// mechanism + its pan-into-view effect) and flashes the anchored action in the sidebar; a global
 	// transition anchor (`#on/<event>`) selects its target state the same way
 	let flashAction = $state<number | null>(null);
+	// the action the URL fragment points at, whose gutter stays visible in the sidebar
+	let anchored = $state<FsmAnchor | null>(null);
 	$effect(() => {
 		if (flashAction == null) return;
 		const t = setTimeout(() => (flashAction = null), 1600);
@@ -81,6 +84,7 @@
 			model.global_transitions,
 			location.hash
 		);
+		anchored = null;
 		if (!a) return;
 		if ('event' in a) {
 			// global transitions are unselectable ★ arrows in the graph, so the anchor lands on its
@@ -92,6 +96,7 @@
 			return;
 		}
 		flashAction = a.action;
+		anchored = a;
 		// `selected` (page.url-derived) must not become a dependency of the caller's effect — the
 		// goto in select() would re-trigger it and re-flash the line on every selection
 		untrack(() => {
@@ -103,6 +108,7 @@
 		history.replaceState(history.state, '', url);
 		void copyText(url);
 		flashAction = action;
+		anchored = { state, action };
 	}
 	$effect(() => {
 		void model;
@@ -256,6 +262,7 @@
 					onnavigate={select}
 					onanchor={linkAnchor}
 					flash={flashAction}
+					anchored={anchored?.state === selectedState.name ? anchored.action : null}
 					emptyNote
 				/>
 			</div>

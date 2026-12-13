@@ -22,6 +22,8 @@
 	let root = $state<HTMLElement>();
 	let flash = $state<FsmAnchor | null>(null);
 	let flashGlobal = $state<GlobalAnchor | null>(null);
+	// the line the URL fragment points at, whose gutter stays visible
+	let anchored = $state<FsmAnchor | GlobalAnchor | null>(null);
 
 	/** flash a state header (action null), an action line or a global transition, clearing itself
 	 * after the animation */
@@ -57,6 +59,7 @@
 			model.global_transitions,
 			location.hash
 		);
+		anchored = null;
 		if (!a) return;
 		if ('event' in a) {
 			const el = root?.querySelector(
@@ -65,6 +68,7 @@
 			if (el instanceof HTMLElement) {
 				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 				flashAnchor(a);
+				anchored = a;
 			}
 			return;
 		}
@@ -75,7 +79,8 @@
 		const el = line ?? root?.querySelector(`[data-state="${CSS.escape(a.state)}"]`);
 		if (!(el instanceof HTMLElement)) return;
 		el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-		flashAnchor(line ? a : { state: a.state, action: null });
+		anchored = line ? a : { state: a.state, action: null };
+		flashAnchor(anchored);
 	}
 
 	/** copy a permalink (`#State/N`, or `#State` for a state) and make the address bar carry it */
@@ -85,6 +90,7 @@
 		history.replaceState(history.state, '', url);
 		void copyText(url);
 		flashAnchor(a);
+		anchored = a;
 	}
 
 	/** copy a permalink to a global transition (`#on/<event>`, see anchor.ts) */
@@ -92,7 +98,8 @@
 		const url = anchorUrl('pseudo', globalFragment(model.global_transitions, t));
 		history.replaceState(history.state, '', url);
 		void copyText(url);
-		flashAnchor({ event: t.event, target: t.to_state });
+		anchored = { event: t.event, target: t.to_state };
+		flashAnchor(anchored);
 	}
 
 	// apply a deep-link anchor once the model has rendered — effects run after the DOM update, so
@@ -158,6 +165,10 @@
 			data-gt-event={t.event}
 			data-gt-target={t.to_state}
 			class:flash={flashGlobal?.event === t.event && flashGlobal.target === t.to_state}
+			class:anchored={anchored != null &&
+				'event' in anchored &&
+				anchored.event === t.event &&
+				anchored.target === t.to_state}
 		>
 			<span class="kw">on</span> <span class="event">{t.event}</span>
 			<span class="arrow">-></span>
@@ -176,6 +187,10 @@
 			class="i1 shead"
 			data-state={s.name}
 			class:flash={flash?.state === s.name && flash.action == null}
+			class:anchored={anchored != null &&
+				'state' in anchored &&
+				anchored.state === s.name &&
+				anchored.action == null}
 		>
 			<!-- gutter after the text (see StateBody): the code renders with white-space: pre-wrap, so
 			     markup whitespace is significant and would shift `state X {` right if it came first -->
@@ -196,6 +211,9 @@
 			onanchor={linkAnchor}
 			indent={4}
 			flash={flash?.state === s.name ? flash.action : null}
+			anchored={anchored != null && 'state' in anchored && anchored.state === s.name
+				? anchored.action
+				: null}
 		/>
 		<div class="i1">{'}'}</div>
 	{/each}
@@ -266,7 +284,8 @@
 		content: '#';
 	}
 	.anch:hover,
-	.anch:focus-visible {
+	.anch:focus-visible,
+	.anchored .anch {
 		opacity: 1;
 	}
 	.anch:hover {

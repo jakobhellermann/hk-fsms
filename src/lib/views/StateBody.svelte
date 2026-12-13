@@ -14,7 +14,8 @@
 	// renders one state's actions + transitions as pseudocode lines, shared by the full PseudoView and
 	// the graph's state-preview sidebar. `onnavigate` is how each host follows a state reference
 	// (PseudoView scrolls to it, GraphView selects it). `onanchor` builds a permalink to an action
-	// line (`#State/N`, see anchor.ts); `flash` highlights that action (deep-link feedback).
+	// line (`#State/N`, see anchor.ts); `flash` highlights that action (deep-link feedback), `anchored`
+	// keeps the gutter of the action the URL fragment points at visible.
 	// `indent` sets the left padding in ch.
 	let {
 		state,
@@ -24,6 +25,7 @@
 		tooltips = {},
 		indent = 0,
 		flash = null,
+		anchored = null,
 		emptyNote = false
 	}: {
 		state: State;
@@ -33,6 +35,7 @@
 		tooltips?: Tooltips;
 		indent?: number;
 		flash?: number | null;
+		anchored?: number | null;
 		emptyNote?: boolean;
 	} = $props();
 
@@ -89,6 +92,7 @@
 		class="line"
 		class:off={!a.enabled || dead}
 		class:flash={flash === i + 1}
+		class:anchored={anchored === i + 1}
 		data-anchor={`${state.name}/${i + 1}`}
 		style="padding-left: {indent}ch; --bar-x: {indent - 2}ch"
 	>
@@ -195,7 +199,8 @@
 		content: '#';
 	}
 	.anch:hover,
-	.anch:focus-visible {
+	.anch:focus-visible,
+	.anchored .anch {
 		opacity: 1;
 	}
 	.anch:hover {
