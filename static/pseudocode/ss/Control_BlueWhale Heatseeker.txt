@@ -1,0 +1,112 @@
+# Control
+# 1 location(s):
+#   localpoolprefabspatch_assets_areabay.bundle / BlueWhale Heatseeker
+
+fsm Control {
+  start Init
+
+  state Init {
+    GetPosition2d(gameObject=Self, vector_2d=var "Init Pos", x=(unset), y=(unset), space=0, everyFrame=false)  // disabled
+    on FINISHED → Dormant
+  }
+
+  state Dormant {
+    SetPosition2d(gameObject=Self, vector=var "Init Pos", x=(unset), y=(unset), space=0, everyFrame=false, lateUpdate=false)  // disabled
+    SetPolygonCollider(gameObject=Self, active=false, resetOnExit=false)
+    SetMeshRenderer(gameObject=Self, active=false)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)  // disabled
+    ActivateGameObject(gameObject=var "Terrain Detector", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    TranslateRandom(gameObject=Self, translateMin=(-1.5, -3, 0), translateMax=(1.5, 3, 0), space=0)
+    on FINISHED → Form Antic
+  }
+
+  state Form Antic {
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=0, space=0, everyFrame=false, lateUpdate=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    RandomlyFlipScale(gameObject=Self)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Heatseeker Antic")
+    Wait(time=var "Antic Time", finishEvent=→"FINISHED", realTime=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=ResumeSway())
+    on FINISHED → Form
+    on BOSS DEATH → Explode
+  }
+
+  state Form {
+    SetScale(gameObject=Self, vector=(unset), x=-1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    RandomlyFlipYScale(gameObject=Self)  // disabled
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Heatseeker Form")
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    GetAngleToTarget2D(gameObject=Self, target=var "Hero", offsetX=0, offsetY=0, storeAngle=var "Aim Angle", pause=0, everyFrame=true)
+    FloatClamp(floatVariable=var "Aim Angle", minValue=240, maxValue=300, everyFrame=true)
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Aim Angle", space=0, everyFrame=false, lateUpdate=false)
+    RotateTo(gameObject=Self, targetAngle=var "Aim Angle", speed=var "Turn Speed Form", noSnapping=false)
+    Wait(time=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Shoot Antic
+    on BOSS DEATH → Explode
+  }
+
+  state Shoot Antic {
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=StopSway())
+    FireAtTarget(gameObject=Self, target=var "Marker B", speed=var "Move Speed", position=(0, 0, 0), spread=0, everyFrame=true)
+    SetFloatValue(floatVariable=var "Move Speed", floatValue=10, everyFrame=false)
+    EaseFloat(fromValue=10, toValue=0, floatVariable=var "Move Speed", time=var "Shoot Antic Time", speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=(none), realTime=false)
+    Wait(time=var "Shoot Antic Time", finishEvent=→"FINISHED", realTime=false)
+    ActivateGameObject(gameObject=var "Terrain Detector", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    GetAngleToTarget2D(gameObject=Self, target=var "Hero", offsetX=0, offsetY=0, storeAngle=var "Aim Angle", pause=0, everyFrame=true)
+    FloatClamp(floatVariable=var "Aim Angle", minValue=240, maxValue=300, everyFrame=true)
+    RotateTo(gameObject=Self, targetAngle=var "Aim Angle", speed=var "Turn Speed Antic", noSnapping=false)
+    EaseFloat(fromValue=200, toValue=0, floatVariable=var "Turn Speed Antic", time=var "Shoot Antic Time", speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=(none), realTime=false)
+    on FINISHED → Shoot
+    on BOSS DEATH → Explode
+  }
+
+  state Shoot {
+    FireAtTarget(gameObject=Self, target=var "Marker F", speed=var "Move Speed", position=(0, 0, 0), spread=0, everyFrame=true)
+    SetFloatValue(floatVariable=var "Move Speed", floatValue=30, everyFrame=false)
+    Collision2dEvent(gameObject=Self, collision=0, collideTag="", sendEvent=→"BURST", storeCollider=var "", storeForce=(unset))
+    Trigger2dEventLayer(trigger=OnTriggerEnter2D, collideTag="", collideLayer=Soft Terrain(25), sendEvent=→"BURST", storeCollider=var "")
+    GetAngleToTarget2D(gameObject=Self, target=var "Hero", offsetX=0, offsetY=0, storeAngle=var "Aim Angle", pause=0, everyFrame=true)
+    FloatClamp(floatVariable=var "Aim Angle", minValue=200, maxValue=340, everyFrame=true)
+    RotateTo(gameObject=Self, targetAngle=var "Aim Angle", speed=var "Turn Speed Shoot", noSnapping=true)
+    EaseFloat(fromValue=50, toValue=0, floatVariable=var "Turn Speed Shoot", time=1, speed=(unset), delay=(unset), easeType=21, reverse=false, finishEvent=(none), realTime=false)  // disabled
+    on BURST → Explode Damager
+    on BOSS DEATH → Explode
+  }
+
+  state Explode {
+    SetPolygonCollider(gameObject=Self, active=false, resetOnExit=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Heatseeker Explode", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Small Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    ActivateGameObject(gameObject=var "Terrain Detector", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Explode End
+  }
+
+  state Explode End {
+    SetMeshRenderer(gameObject=Self, active=false)
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Recycle
+  }
+
+  state Recycle {
+    RecycleSelf()
+  }
+
+  state Explode Damager {
+    ActivateGameObject(gameObject=var "Pop Damager", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Explode
+  }
+
+  var Aim Angle: float = 0
+  var Antic Time: float = 0.5
+  var Move Speed: float = 0
+  var Shoot Antic Time: float = 0.35
+  var Turn Speed Antic: float = 200
+  var Turn Speed Form: float = 300
+  var Turn Speed Shoot: float = 50
+  var Init Pos: vector2 = (0, 0)
+  var Marker B: gameObject = BlueWhale Heatseeker/Marker B
+  var Marker F: gameObject = BlueWhale Heatseeker/Marker F
+  var Terrain Detector: gameObject = BlueWhale Heatseeker/Terrain Detector
+  var Pop Damager: gameObject = BlueWhale Heatseeker/Pop Damager
+}

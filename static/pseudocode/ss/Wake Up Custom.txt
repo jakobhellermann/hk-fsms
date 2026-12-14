@@ -1,0 +1,206 @@
+# Wake Up Custom
+# 1 location(s):
+#   Bay_House / door_wakeOnGround
+
+fsm Wake Up Custom {
+  start Pause
+  on TEST → Take Control  // from any state
+
+  state Pause {
+    FindNamedChild(gameObject=Self, storeResult=var "Hornet Sleep Sprite")
+    FindNamedChild(gameObject=Self, storeResult=var "Landing Splash")
+    SetGameObjectSelf(variable=var "Self", gameObject=Self, everyFrame=false)
+    ActivateGameObject(gameObject=var "Activate On First Enter", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Hornet Sleep Sprite", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on START ENTRY → Set Respawn?
+    on HERO RESPAWNING HERE → Wait For Scene Enter
+    on PREPARE HERO RESPAWNING HERE → Set Screen Blank
+  }
+
+  state Door Entry {
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    ActivateGameObject(gameObject=var "Activate On First Enter", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    SendEventByNameUpwards(Target=Self, EventName="DOOR START ENTRY")
+    on FINISH ENTRY → Take Control
+  }
+
+  state Regain Control {
+    SetIsKinematic2d(gameObject=var "Hero", isKinematic=false)
+    ActivateGameObject(gameObject=var "Landing Splash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayAudioEvent(audioClip=hornet_land_moss (herosfxstatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetPlayerDataBool(boolName="disablePause", value=false)
+    RemoveHeroInputBlocker(Blocker=Self)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RegainControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControlToIdle", parameters=[], storeResult=(unset var), EveryFrame=false)
+    BoolTest(boolVariable=var "Return HUD", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="IN", delay=0, everyFrame=false)
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[false], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=0, functionCall=AffectedByGravity(true))
+    on FINISHED → Before Save Event
+  }
+
+  state Take Control {
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="OUT INSTANT", delay=0, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RelinquishControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SendEventToRegister(eventName="WAKE ON GROUND START")
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[true], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=0, functionCall=AffectedByGravity(false))
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    TransitionToAudioSnapshot(snapshot=at Bay Far Room Silent (audioobjects_assets_all.bundle), transitionTime=0)
+    TransitionToAudioSnapshot(snapshot=Off (audioobjects_assets_all.bundle), transitionTime=0)
+    SetCollider(gameObject=var "Rest Bench", active=false, resetOnExit=false)
+    FindNamedChild(gameObject=var "Rest Bench", storeResult=var "Detect Range")
+    SetCollider(gameObject=var "Detect Range", active=false, resetOnExit=false)
+    on FINISHED → Set Positions
+  }
+
+  state Wait {
+    ScreenFaderAlpha(EndAlpha=1, Duration=0)
+    Wait(time=2, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Fade Up
+  }
+
+  state Fade Up {
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="Prostrate", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    ActivateGameObject(gameObject=var "Hornet Sleep Sprite", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ScreenFaderAlpha(EndAlpha=0, Duration=5)
+    Wait(time=6, finishEvent=→"FINISHED", realTime=false)
+    SendEventToRegister(eventName="THREAD BELL PRE DESTROY")
+    CameraBlurPlaneFade(From={Spacing=30, Vibrancy=0.5, MaskLerp=0}, To={Spacing=0, Vibrancy=0, MaskLerp=0}, Curve=curve[(time=0, value=0, inSlope=0, outSlope=0), (time=1, value=1, inSlope=0, outSlope=0)], Duration=5)
+    TransitionToAudioSnapshot(snapshot=at Bay Far Room (audioobjects_assets_all.bundle), transitionTime=3)
+    TransitionToAudioSnapshot(snapshot=On (audioobjects_assets_all.bundle), transitionTime=3)
+    on FINISHED → Get Up Wait
+  }
+
+  state Get Up 1 {
+    RunFSM(fsmTemplateControl=template=hornet_prostrate_rise (fsmtemplates_assets_shared.bundle) in[Slow<-false], finishEvent=→"FINISHED", everyFrame=false)  // disabled
+    SendEventToRegister(eventName="WAKE ON GROUND GETUP")  // disabled
+    PlayAudioEvent(audioClip=hornet_misc_foley_move_1 (herosfxstatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hornet Sleep Sprite", clipName="Hornet Wake From Sleep", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    on FINISHED → Get Up 2
+  }
+
+  state Save? {
+    DoGameMapUpdate(silent=true, delay=0, didUpdateEvent=(none))
+    SetPlayerDataBool(boolName="bayIntroSequenceCompleted", value=true)
+    BoolTest(boolVariable=var "Save Game", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    QueueAutoSave(nameEnum=OCEAN_BEGINNING)
+    SaveGame()
+    on FINISHED → Extra Register Event
+  }
+
+  sequence state End {
+    SendEventByNameUpwards(Target=Self, EventName="DOOR GET UP FINISHED")
+    SendEventToRegister(eventName="WAKE ON GROUND END")
+    Wait(time=2, finishEvent=(none), realTime=false)
+    SetCollider(gameObject=var "Rest Bench", active=true, resetOnExit=false)
+    SetCollider(gameObject=var "Detect Range", active=true, resetOnExit=false)
+  }
+
+  state Set Respawn? {
+    AddHeroInputBlocker(Blocker=Self)
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[true], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    BoolTest(boolVariable=var "Set Death Respawn", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    SetDeathRespawnMarker(Target=door_wakeOnGround/Death Respawn Marker)
+    on FINISHED → Door Entry
+  }
+
+  state Wait For Scene Enter {
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 1), duration=0)
+    WaitForFinishedEnteringScene(sendEvent=→"FINISHED")
+    on FINISHED → Take Control
+  }
+
+  state Get Up Wait {
+    Wait(time=var "Get Up Wait Time", finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Get Up 1
+  }
+
+  state Extra Register Event {
+    StringCompare(stringVariable=var "Extra Register Event", compareTo="", equalEvent=→"FINISHED", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    SendEventToRegister(eventName=var "Extra Register Event")
+    on FINISHED → End
+  }
+
+  state Set Screen Blank {
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 1), duration=0)
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    on HERO RESPAWNING HERE → Wait For Scene Enter
+  }
+
+  state Before Save Event {
+    SetDeathRespawnMarker(Target=RestBench)
+    StringCompare(stringVariable=var "F: Before Save FSM Event", compareTo="", equalEvent=→"FINISHED", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    SendEventByName(eventTarget=GameObject(Self), sendEvent=var "F: Before Save FSM Event", delay=0, everyFrame=false)
+    on FINISHED → Save?
+  }
+
+  state Get Up 2 {
+    SetPosition(gameObject=var "Hornet Sleep Sprite", vector=(unset), x=(unset), y=(unset), z=-0.03, space=1, everyFrame=false, lateUpdate=false)
+    Tk2dWatchAnimationEvents(gameObject=var "Hornet Sleep Sprite", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEvent(audioClip=Hornet_small_wake_sharp_02 (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetPosition2d(gameObject=var "Hornet Sleep Sprite", vector=(unset), x=(unset), y=var "Bench Y", space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → Hornet Sitting
+  }
+
+  state Hornet Sitting {
+    SetPosition2d(gameObject=var "Hero", vector=(unset), x=var "Self X", y=var "Bench Y", space=0, everyFrame=false, lateUpdate=false)
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    ActivateGameObject(gameObject=var "Hornet Sleep Sprite", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Sit Idle")
+    Wait(time=2, finishEvent=(none), realTime=false)
+    on FINISHED → Get Down
+  }
+
+  state Get Down {
+    PlayAudioEvent(audioClip=hornet_misc_foley_move_2 (herosfxstatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="Get Off", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    AnimatePositionBy(gameObject=var "Hero", shiftBy=(0, -0.37, 0), time=0.1666667, speed=(unset), delay=(unset), easeType=21, reverse=false, finishEvent=(none), realTime=false)
+    on FINISHED → Bay Quest Get
+  }
+
+  state Set Positions {
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=FaceRight())
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Self X", y=(unset), space=0, everyFrame=false)
+    SetPosition2d(gameObject=var "Hero", vector=(unset), x=var "Self X", y=var "Bench Y", space=0, everyFrame=false, lateUpdate=false)
+    SetPosition2d(gameObject=var "Hornet Sleep Sprite", vector=(unset), x=var "Self X", y=(unset), space=0, everyFrame=false, lateUpdate=false)
+    SetParent(gameObject=var "Hornet Sleep Sprite", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    on FINISHED → Wait
+  }
+
+  state Courier Quest Update {
+    CheckQuestStateV2(NotTrackedEvent=→"FINISHED", IncompleteEvent=(none), CompletedEvent=(none), Quest=Courier Bay Access (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    BeginQuestV2(ShowPrompt=true, Quest=Courier Bay Access Pt2 (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on FINISHED → Bay Quest Get
+  }
+
+  state Bay Quest Get {
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"FINISHED", CompletedEvent=→"FINISHED", Quest=Bay Crest (dataassets_assets_assets/dataassets/questsystem/mainquests.bundle))
+    BeginQuestV2(ShowPrompt=true, Quest=Bay Crest (dataassets_assets_assets/dataassets/questsystem/mainquests.bundle))
+    on FINISHED → Regain Control
+  }
+
+  var Get Up Wait Time: float = 1
+  var Save Game: bool = true
+  var Return HUD: bool = true
+  var Set Death Respawn: bool = true
+  var Extra Register Event: string = ""
+  var F: Before Save FSM Event: string = ""
+  var Activate On First Enter: gameObject = <null>
+  var Rest Bench: gameObject = RestBench
+
+  var Self X: float = 0
+  var Bench Y: float = 7.74
+  var Self: gameObject = <null>
+  var Hornet Sleep Sprite: gameObject = <null>
+  var Landing Splash: gameObject = <null>
+  var Detect Range: gameObject = <null>
+}

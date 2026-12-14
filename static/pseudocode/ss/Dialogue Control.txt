@@ -1,0 +1,353 @@
+# Dialogue Control
+# 1 location(s):
+#   Bay_Shop / shopkeeper placement/Bay Shopkeeper
+
+fsm Dialogue Control {
+  start Init
+
+  state Init {
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Check State
+  }
+
+  state Idle {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1.5, MaxReactDelay=1.5, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    Wait(time=3, finishEvent=→"SUBMERGE", realTime=false)
+    on INTERACT → Convo Choice
+    on SING → Sing
+    on STARTLE → Startle Hide
+    on SUBMERGE → Submerge
+  }
+
+  state Sing {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SING", delay=0, everyFrame=false)
+    EnemySingControl(enemyGameObject=Self, audioPlayer=var "Audio Loop Voice", singAudioTable=squill_sing (sfxdynamicpatch_assets_areabay.bundle), noThreadEffects=true, noPuppetString=true, randomSingStartTime=false, dontStopAudioOnExit=false, altThreadSpawnPoint=<null>)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1, MaxReactDelay=1, None=→"END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    on END → Sing End
+  }
+
+  state Sing End {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SING END", delay=0, everyFrame=false)
+    Wait(time=0.25, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Start Interactible
+  }
+
+  state Start Interactible {
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    on FINISHED → Idle
+  }
+
+  state Repeat {
+    RunDialogueV5(CustomText="", Sheet="Bay", Key="BAY_SHOP_REPEAT", TextColor=(unset), StopOffsetY=0, NpcVoiceTableOverride=<null>, OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Close Dialogue
+  }
+
+  state Close Dialogue {
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    Wait(time=0.2, finishEvent=→"FINISHED", realTime=false)
+    HideNPCTitle(AreaTitleObject=var "AreaTitle")
+    on FINISHED → Shop Up
+  }
+
+  state Shop Up {
+    GetShopObject(StoreObject=var "Shop Object", Target=Self)
+    SendEventByName(eventTarget=GameObject(var "Shop Object"), sendEvent="SHOP UP", delay=0, everyFrame=false)
+    on SHOP CLOSED → Shop End
+    on CLOSE SHOP WINDOW → Shop End
+  }
+
+  state Shop End {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Return Anim Control?
+  }
+
+  state Check State {
+    PlayerDataBoolTest(boolName="upgradedSeafarerCrest", isTrue=→"PEEKING", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="defeatedBayTownAssault", falseBool="bayShopkeep_assaultConvo", isTrue=→"PEEKING", isFalse=(none))
+    PlayerDataBoolTest(boolName="bayShopkeep_met", isTrue=(none), isFalse=→"UNMET")
+    SendRandomEvent(events=[→"SUBMERGED", →"PEEKING"], weights=[0.4, 0.6], delay=0)
+    on UNMET → Unmet Peek
+    on SUBMERGED → Set Submerged
+    on PEEKING → Set Peeking
+  }
+
+  state Meet 1 {
+    SetPlayerDataBool(boolName="bayShopkeep_met", value=true)
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Stopped Animation Control", boolValue=true, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="BAY_SHOP_MEET", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=true, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="LookDown Slight")
+    on LINE_END → Meet 2
+  }
+
+  state Meet 2 {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="LookDownToIdle")
+    on LINE_END → Meet 3
+  }
+
+  state Meet 3 {
+    on LINE_END → Meet 4
+  }
+
+  state Meet 4 {
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Talking Standard")
+    on LINE_END → Meet 5
+  }
+
+  state Meet 5 {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half")
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    SetInteractableLabel(Target=Self, Label=Speak, UseChildren=false)
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    on CONVO_END → Close Dialogue
+  }
+
+  state Convo Choice {
+    BoolTest(boolVariable=var "Spoken", isTrue=→"SHOP", isFalse=(none), everyFrame=false)
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    on SHOP → Shop Up
+    on FINISHED → Repeat
+    on SING MEET → 
+  }
+
+  state Return Anim Control? {
+    BoolTest(boolVariable=var "Stopped Animation Control", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half End")
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=0, functionCall=StartAnimationControl())
+    Wait(time=0.083, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Idle
+  }
+
+  state Submerged Peek {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_rise (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1, MaxReactDelay=1, None=→"END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    GetPlayerDataBool(boolName="bayShopkeep_met", storeValue=var "Met")
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=2, MaxReactDelay=2, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=true, ActiveBool=var "Met", StoreState=None, EveryFrame=true)
+    on END → Unpeek
+    on SING → Sing Emerge
+  }
+
+  state Unpeek {
+    BoolTest(boolVariable=var "Met", isTrue=→"EMERGE", isFalse=(none), everyFrame=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SUBMERGE", delay=0, everyFrame=false)
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_shrink_away (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Submerged
+    on EMERGE → Sing Emerge
+  }
+
+  state Submerged {
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Submerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    GetPlayerDataBool(boolName="bayShopkeep_met", storeValue=var "Met")
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=3, MaxReactDelay=3, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=3, MaxReactDelay=3, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=2, MaxReactDelay=2, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=true, ActiveBool=var "Met", StoreState=None, EveryFrame=true)
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    SetBoolValue(boolVariable=var "Emerged By Sing", boolValue=false, everyFrame=false)
+    on INTERACT → Submerged Convo
+    on SING → Submerged Peek
+  }
+
+  state Sing Emerge {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_rise (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    SetBoolValue(boolVariable=var "Emerged By Sing", boolValue=true, everyFrame=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    SetInteractableLabel(Target=Self, Label=Speak, UseChildren=false)
+    on FINISHED → Start Interactible
+  }
+
+  state Startle Hide {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SUBMERGE", delay=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_shrink_away (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Startle Wait
+  }
+
+  state Startle Wait {
+    Wait(time=3, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Sing Emerge
+    on STARTLE → Startle Wait
+  }
+
+  state Submerged Convo {
+    PlayerDataBoolTest(boolName="bayShopkeep_met", isTrue=(none), isFalse=→"MEET")
+    on MEET → Meet 1
+    on FINISHED → Call Up 1
+    on TEST → State 1
+  }
+
+  state Call Up 1 {
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Stopped Animation Control", boolValue=true, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="BAY_SHOP_CALL_UP", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=true, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="LookDown Slight")
+    on LINE_END → Call Up 2
+  }
+
+  state Call Up 2 {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="LookDownToIdle")
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    on LINE_END → Call Up 3
+  }
+
+  state Call Up 3 {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half")
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    on CONVO_END → Close Dialogue
+  }
+
+  state Peeking {
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=3, MaxReactDelay=3, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on INTERACT → Peeking Convo 1
+    on SING → Sing Emerge
+  }
+
+  state Set Submerged {
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Submerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="START HIDDEN", delay=0, everyFrame=false)
+    on FINISHED → Submerged
+  }
+
+  state Set Peeking {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="START PEEKING", delay=0, everyFrame=false)
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Peeking", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    on FINISHED → Peeking
+  }
+
+  state Peeking Convo 1 {
+    PlayerDataBoolTest(boolName="upgradedSeafarerCrest", isTrue=→"POST END", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="defeatedBayTownAssault", falseBool="bayShopkeep_assaultConvo", isTrue=→"POST ASSAULT", isFalse=(none))
+    BoolTest(boolVariable=var "Spoken", isTrue=→"SPOKEN", isFalse=(none), everyFrame=false)
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    RunDialogue(Sheet="Bay", Key="BAY_SHOP_RETURN", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=true, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Stopped Animation Control", boolValue=true, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Idle")
+    on LINE_END → Peeking Convo 2
+    on SPOKEN → Speak To Emerge
+    on POST ASSAULT → Post Assault 1
+    on POST END → Post End
+  }
+
+  state Peeking Convo 2 {
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half")
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    on CONVO_END → Set Emerged Pos To End
+  }
+
+  state Unmet Peek {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="START PEEKING", delay=0, everyFrame=false)
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Submerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    SetInteractableLabel(Target=Self, Label=Inspect, UseChildren=false)
+    WaitForFinishedEnteringScene(sendEvent=→"FINISHED")
+    on FINISHED → Unmet Submerge
+  }
+
+  state Unmet Submerge {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SUBMERGE", delay=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_shrink_away (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Submerged
+  }
+
+  state Submerge {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1.5, MaxReactDelay=1.5, None=(none), ActiveInner=→"CANCEL", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=false)
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="SUBMERGE", delay=0, everyFrame=false)
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=squill_shrink_away_calm (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Set Peeking Pos
+    on CANCEL → Idle
+  }
+
+  state Speak To Emerge {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Wait(time=0.25, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Set Emerged Pos
+  }
+
+  state Post Assault 1 {
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    RunDialogue(Sheet="Bay", Key="BAY_SHOP_POST_ASSAULT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=true, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayShopkeep_met", value=true)
+    SetPlayerDataBool(boolName="bayShopkeep_assaultConvo", value=true)
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Stopped Animation Control", boolValue=true, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Idle")
+    on LINE_END → Post Assault 2
+  }
+
+  state Post Assault 2 {
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Talking Standard")
+    on LINE_END → Post Assault 3
+  }
+
+  state Post Assault 3 {
+    on LINE_END → Post Assault 4
+  }
+
+  state Post Assault 4 {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half")
+    on CONVO_END → Set Emerged Pos To End
+  }
+
+  state Post End {
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    DisplayNPCTitle(areaTitleObject=var "AreaTitle", displayRight=true, npcTitle="BAY_SHOPKEEP")
+    GetPlayerDataBool(boolName="bayShopkeep_endConvo", storeValue=var "Test")
+    ConvertBoolToString(boolVariable=var "Test", stringVariable=var "Cell", falseString="BAY_SHOP_CAPTAIN_DEFEATED", trueString="BAY_SHOP_CAPTAIN_DEFEATED_REPEAT", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "Cell", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayShopkeep_met", value=true)
+    SetPlayerDataBool(boolName="bayShopkeep_endConvo", value=true)
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    on CONVO_END → Set Emerged Pos To End
+  }
+
+  state Set Emerged Pos {
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    on FINISHED → Convo Choice
+  }
+
+  state Set Emerged Pos To End {
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Emerged", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    on FINISHED → Close Dialogue
+  }
+
+  state Set Peeking Pos {
+    SetPosition2d(gameObject=var "Prompt Marker", vector=var "Prompt Pos Peeking", x=(unset), y=(unset), space=1, everyFrame=false, lateUpdate=false)
+    on FINISHED → Peeking
+  }
+
+  state State 1 {
+    PlayRandomAudioClipTable(Table=squill_talk (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))  // disabled
+    PlayAudioEvent(audioClip=squill_talk_5 (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SendEventByName(eventTarget=GameObjectFSM(Self, fsm="Anim Control"), sendEvent="EMERGE", delay=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Look Up Half")
+  }
+
+  var Spoken: bool = false
+  var Stopped Animation Control: bool = false
+  var Emerged By Sing: bool = false
+  var Met: bool = false
+  var Test: bool = false
+  var Cell: string = ""
+  var Prompt Pos Submerged: vector2 = (-0.4, 0.13)
+  var Prompt Pos Emerged: vector2 = (0.14, 3)
+  var Prompt Pos Peeking: vector2 = (0.62, 1.08)
+  var Audio Loop Voice: gameObject = shopkeeper placement/Bay Shopkeeper/Audio Loop Voice
+  var Shop Object: gameObject = <null>
+  var Prompt Marker: gameObject = shopkeeper placement/Bay Shopkeeper/Prompt Marker
+  var Audio Loop Shake: gameObject = shopkeeper placement/Bay Shopkeeper/Audio Loop Shake
+}

@@ -28,6 +28,7 @@ fsm health_display {
     ActivateGameObject(gameObject=var "Frost Break Effect", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     FindNamedChild(gameObject=Self, storeResult=var "blue_health_revert")
     ActivateGameObject(gameObject=var "blue_health_revert", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindChild(gameObject=var "Self", childName="salt_crust_health", storeResult=var "Salt Antic Effect")
     on FINISHED → Set Appear Pause
   }
 
@@ -67,7 +68,7 @@ fsm health_display {
     BoolTest(boolVariable=var "Is Hero In Frost", isTrue=→"REGION", isFalse=(none), everyFrame=false)
     on TRUE → Frosted
     on REGION → Frosted Idle
-    on FINISHED → Idle
+    on FINISHED → Is Salted?
   }
 
   state Empty {
@@ -88,6 +89,8 @@ fsm health_display {
     CallMethodProper(gameObject=var "Frost Antic Effect", behaviour="PlayParticleEffects", methodName="StopParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
     ActivateGameObject(gameObject=var "Frost Break Effect", activate=var "Queue Frost Break", recursive=false, resetOnExit=false, everyFrame=false)
     SetBoolValue(boolVariable=var "Queue Frost Break", boolValue=false, everyFrame=false)
+    CallMethodProper(gameObject=var "Salt Antic Effect", behaviour="PlayParticleEffects", methodName="StopParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetBoolValue(boolVariable=var "Queue Salt Break", boolValue=false, everyFrame=false)
     SetBoolValue(boolVariable=var "Was Full", boolValue=false, everyFrame=false)
     PlayAudioEvent(audioClip=var "Break Audio Clip", pitchMin=0.9, pitchMax=1.1, volume=1, audioPlayerPrefab=Audio Player HUD@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     Tk2dPlayAnimationWithEvents(gameObject=var "Self", clipName=var "Anim Break", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
@@ -387,10 +390,12 @@ fsm health_display {
   state Idle {
     SetBoolValue(boolVariable=var "Was Full", boolValue=true, everyFrame=false)
     CallMethodProper(gameObject=var "Frost Antic Effect", behaviour="PlayParticleEffects", methodName="StopParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Salt Antic Effect", behaviour="PlayParticleEffects", methodName="StopParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
     EnableFsmSelf(SetEnabled=false)
     on FROST UPDATE HEALTH → Idle Enter
     on HEALTH UPDATE → Set Fractured 2
     on HERO HEALED → Idle Enter
+    on SALT UPDATE HEALTH → Idle Enter
   }
 
   state Frosted {
@@ -469,6 +474,42 @@ fsm health_display {
     on FINISHED → Ended Hive?
   }
 
+  state Is Salted? {
+    SetBoolValue(boolVariable=var "Queue Salt Break", boolValue=false, everyFrame=false)
+    GetHeroCState(VariableName="isSalted", StoreValue=var "Is Hero Salted", EveryFrame=false)
+    BoolTest(boolVariable=var "Is Hero Salted", isTrue=→"TRUE", isFalse=(none), everyFrame=false)
+    GetHeroCState(VariableName="inSaltWater", StoreValue=var "Is Hero In Salt", EveryFrame=false)
+    BoolTest(boolVariable=var "Is Hero In Salt", isTrue=→"REGION", isFalse=(none), everyFrame=false)
+    on TRUE → Salted
+    on REGION → Salted Idle
+    on FINISHED → Idle
+  }
+
+  state Salted {
+    GetPlayerDataInt(intName="healthBlue", storeValue=var "Current Blue HP")
+    IntCompare(integer1=var "Current Blue HP", integer2=0, equal=(none), lessThan=(none), greaterThan=→"CANCEL", everyFrame=false)
+    on CANCEL → Salted Idle
+    on FINISHED → Salted Antic Idle
+  }
+
+  state Salted Idle {
+    CallMethodProper(gameObject=var "Salt Antic Effect", behaviour="PlayParticleEffects", methodName="PlayParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
+    ObjectJitterLocal(gameObject=Self, x=0.02, y=0.02, z=(unset), resetPosOnStateExit=true, limitFps=30)
+    on SALT UPDATE HEALTH → Idle Enter
+    on HEALTH UPDATE → Set Fractured 2
+    on HERO HEALED → Idle Enter
+  }
+
+  state Salted Antic Idle {
+    CallMethodProper(gameObject=var "Salt Antic Effect", behaviour="PlayParticleEffects", methodName="PlayParticleSystems", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetBoolValue(boolVariable=var "Queue Salt Break", boolValue=true, everyFrame=false)
+    ObjectJitterLocal(gameObject=Self, x=0.05, y=0.05, z=(unset), resetPosOnStateExit=true, limitFps=30)
+    DoSpriteFlash(Target=var "Idle Sprite", FlashMethod="FlashingSaltAntic", IsRepeating=true, CancelOnExit=true)
+    on SALT UPDATE HEALTH → Idle Enter
+    on HEALTH UPDATE → Set Fractured 2
+    on HERO HEALED → Idle Enter
+  }
+
   var Health Number: int = 2
 
   var Appear Pause: float = 0
@@ -498,6 +539,9 @@ fsm health_display {
   var Max Heal Time Finished: bool = false
   var Had Regen: bool = false
   var Block Refill Audio: bool = false
+  var Queue Salt Break: bool = false
+  var Is Hero Salted: bool = false
+  var Is Hero In Salt: bool = false
   var Anim Appear: string = "Health Appear"
   var Anim Break: string = "Health Break"
   var Anim Empty: string = "Health Empty"
@@ -517,6 +561,7 @@ fsm health_display {
   var Frost Break Effect: gameObject = <null>
   var Frost Idle Effect: gameObject = <null>
   var blue_health_revert: gameObject = <null>
+  var Salt Antic Effect: gameObject = <null>
   var Heal Audio Clip: object = <null>
   var Break Audio Clip: object = <null>
 }

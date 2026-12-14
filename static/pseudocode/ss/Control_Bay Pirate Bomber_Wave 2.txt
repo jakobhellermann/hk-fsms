@@ -1,0 +1,382 @@
+# Control
+# 1 location(s):
+#   Bay_Island_Test / airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber
+
+fsm Control {
+  start Init
+
+  state Init {
+    GetDefaultTk2dClipName(gameObject=Self, storeName=var "Clip")
+    StringSwitch(stringVariable=var "Clip", compareTo=["Jump In", "Jump In Adaptive", "Jump In BG", "Rest Sleep", "Rest Sit"], sendEvent=[→"JUMP IN", →"ADAPTIVE", →"JUMP IN BG", →"SLEEP", →"SIT"], everyFrame=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    on FINISHED → Chase Start
+    on JUMP IN → Jump In Setup
+    on ADAPTIVE → Set Adaptive
+    on JUMP IN BG → Jump In BG Setup
+    on SLEEP → Sleep
+    on SIT → Sit
+  }
+
+  state Chase {
+    AccelerateToXByScale(gameObject=Self, accelerationFactor=0.5, targetSpeed=-12)
+    CheckPassedTarget(Self=Self, Target=var "Hero", IsActive=true, DefaultFacingRight=false, DistancePast=1, StoreResult=var "Passed Hero", PassedEvent=(none), NotPassedEvent=(none), EveryFrame=true)
+    SetBoolValueAtTime(BoolVariable=var "Can Turn", BoolValue=true, Time=0.5, SetOppositeOnStateEntry=true)
+    BoolAllTrue(boolVariables=[var "Can Turn", var "Passed Hero"], sendEvent=→"TURN", storeResult=(unset), everyFrame=true)
+    PlayParticleEmitterInState(gameObject=var "Pt Walk")
+    AudioPlayInState(gameObject=var "Audio Loop Run", volume=(unset))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Attack Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=true)
+    CheckIsCharacterGrounded(Target=Self, RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=(none), NotGroundedEvent=→"FALL", EveryFrame=true)
+    on TURN → Turn
+    on HARPOON INCOMING → Block
+    on ATTACK → Leap Antic
+    on FALL → Fall
+  }
+
+  state Chase Start {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Run")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Run Glow")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    AudioPlaySimple(gameObject=var "Audio Sizzle", volume=(unset), oneShotClip=<null>)
+    ActivateGameObject(gameObject=var "Glow", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetAudioLoop(gameObject=var "Audio Loop Voice", loop=true)
+    SetRandomAudioClipFromTable(Table=Pirate_Bomber_run_loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Audio Loop Voice", AutoPlay=true, delay=0)
+    on FINISHED → Chase
+  }
+
+  state Turn {
+    FlipScale(gameObject=Self, flipHorizontally=true, flipVertically=false, everyFrame=false, lateUpdate=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="SkidToRun")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="SkidToRun Glow")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    Tk2dPlayFrame(gameObject=var "Glow", frame=0)
+    on FINISHED → Chase
+  }
+
+  state Block {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Antic")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Antic Glow")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    PlayAudioEvent(audioClip=song_reed_antic_false_cancel (sfxstatic_assets_areasong.bundle), pitchMin=1.3, pitchMax=1.3, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    DecelerateV2(gameObject=Self, deceleration=0.85, brakeOnExit=false)
+    SetInvincible(target=Self, Invincible=true, InvincibleFromDirection=0, resetOnStateExit=true)
+    on BLOCKED HIT → Block Hit
+    on FINISHED → Block End
+  }
+
+  state Block End {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Block End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Block End Glow")
+    on FINISHED → After Block
+  }
+
+  state After Block {
+    SetFloatValue(floatVariable=var "Velocity X", floatValue=0, everyFrame=false)
+    SetGravity2dScale(gameObject=Self, gravityScale=var "Gravity")
+    CheckIsCharacterGrounded(Target=Self, RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=false)
+    on LAND → Chase Start
+    on FINISHED → Chase Start
+  }
+
+  state Block Hit {
+    DecelerateXY(gameObject=Self, decelerationX=0.9, decelerationY=0.85, brakeOnExit=false)
+    SetInvincible(target=Self, Invincible=true, InvincibleFromDirection=0, resetOnStateExit=true)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Block Hit", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Block Hit Glow")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    Tk2dPlayFrame(gameObject=var "Glow", frame=0)
+    SetVelocityByScale(gameObject=Self, speed=15, ySpeed=(unset), everyFrame=false)
+    on FINISHED → After Block
+    on BLOCKED HIT → Block Hit
+  }
+
+  state Leap Antic {
+    SetAudioLoop(gameObject=var "Audio Loop Voice", loop=false)
+    DecelerateXY(gameObject=Self, decelerationX=0.9, decelerationY=(unset), brakeOnExit=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Antic", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Antic Glow")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=Pirate_Bomber_leap (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Leap
+  }
+
+  state Leap {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Leap")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Leap Glow")
+    PlayAudioEvent(audioClip=understore_heavy_jump (sfxstatic_assets_areaunderstore.bundle), pitchMin=1.5, pitchMax=1.5, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetVelocityByScale(gameObject=Self, speed=var "Jump Speed", ySpeed=22, everyFrame=false)
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Leap Air
+  }
+
+  state Leap Air {
+    SetVelocityByScale(gameObject=Self, speed=var "Jump Speed", ySpeed=(unset), everyFrame=true)
+    CheckIsCharacterGrounded(Target=Self, RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    ActivateGameObject(gameObject=var "Body Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Detonator", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on LAND → Land Impact
+    on DETONATE → Detonate Frame
+  }
+
+  state Land Impact {
+    SetVelocity2d(gameObject=Self, vector=(unset), x=0, y=(unset), everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Land Impact", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Land Impact Glow")
+    on FINISHED → Explode
+  }
+
+  state Explode {
+    AudioPlayerOneShotSingle(audioPlayer=Audio Player Actor Distant V4 (localpoolprefabspatch_assets_areabay.bundle), spawnPoint=var "Self", audioClip=rock_roller_explode (sfxstatic_assets_areabone.bundle), pitchMin=1.2, pitchMax=1.4, volume=0.9, delay=0, storePlayer=<null>)
+    DoCameraShake(VisibleRenderer=Self, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Average Shake Quick (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    ActivateGameObject(gameObject=var "Explosion", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetParent(gameObject=var "Explosion", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    on FINISHED → Die
+  }
+
+  state Detonate Frame {
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    SetVelocity2d(gameObject=Self, vector=(unset), x=0, y=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Land Impact", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Land Impact Glow")
+    Wait(time=0.05, finishEvent=→"ATTACK", realTime=false)
+    AudioPlayerOneShotSingle(audioPlayer=Audio Player Actor Distant V4 (localpoolprefabspatch_assets_areabay.bundle), spawnPoint=var "Self", audioClip=rock_roller_explode (sfxstatic_assets_areabone.bundle), pitchMin=1.2, pitchMax=1.4, volume=1, delay=0, storePlayer=<null>)
+    DoCameraShake(VisibleRenderer=Self, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Average Shake Quick (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    ActivateGameObject(gameObject=var "Explosion", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetParent(gameObject=var "Explosion", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    on ATTACK → Die
+  }
+
+  state Die {
+    SetCorpsePrefab(target=Self, corpsePrefab=Corpse Bay Pirate Bomber SelfDestruct (enemycorpsespatch_assets_areabay.bundle))
+    SetGeoDrop(target=Self, smallGeo=0, mediumGeo=0, largeGeo=0, largeSmoothGeo=0)
+    SetShardDrop(target=Self, shards=0)
+    SetBoolByXScale(gameObject=Self, scaleIsPositiveBool=(unset), scaleIsNegativeBool=var "Facing R", everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Facing R", floatVariable=var "Angle", falseValue=0, trueValue=180, everyFrame=false)
+    RecordJournalKill(Record=Pirate Cannonball (dataassets_assets_assets/dataassets/enemyjournal/journalrecords.bundle))
+    InstaDeath(target=Self, direction=var "Angle")
+  }
+
+  state Fall {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fall")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Fall Glow")
+    DecelerateXY(gameObject=Self, decelerationX=0.975, decelerationY=(unset), brakeOnExit=false)
+    CheckIsCharacterGrounded(Target=Self, RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    on LAND → Land
+  }
+
+  state Land {
+    SetVelocity2d(gameObject=Self, vector=(unset), x=0, y=(unset), everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Land", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Land Glow")
+    ActivateGameObject(gameObject=var "Wet Wake Effect", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Wet Wake Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayAudioEvent(audioClip=swamp_muckman_land_1 (sfxstatic_assets_areaswamp.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Chase Start
+  }
+
+  state Jump In Setup {
+    Tk2dSpriteSetColor(gameObject=var "Glow", color=(1, 1, 1, 0), everyframe=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelSetZ())
+    SetLayer(gameObject=Self, layer=Ignore Raycast(2))
+    SetMeshRenderer(gameObject=Self, active=false)
+    RandomFloat(min=-20.006, max=-20.007, storeResult=var "Z Pos")
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Z Pos", space=0, everyFrame=false, lateUpdate=false)
+    RandomFloat(min=0.006, max=0.007, storeResult=var "Z Pos")
+    Tk2dSpriteSetColor(gameObject=Self, color=(0, 0, 0, 1), everyframe=false)
+    NextFrameEvent(sendEvent=→"FINISHED")
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Detonator", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Glow", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Ambush Range", storeResult=false, sendEvent="AMBUSH", outOfRangeEvent="", everyFrame=true)
+    on BATTLE START → Jump In Pause
+    on AMBUSH → Adaptive X?
+  }
+
+  state Jump In {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fall")
+    Tk2dPlayAnimation(gameObject=var "Glow", animLibName="", clipName="Fall Glow")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    Tk2dPlayFrame(gameObject=var "Glow", frame=0)
+    AudioPlaySimple(gameObject=var "Audio Sizzle", volume=(unset), oneShotClip=<null>)
+    FadeAudioV2(Target=var "Audio Sizzle", StartVolume=0, EndVolume=1, Time=0.25, SetOnExit=false, StartDelay=0)
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    Tk2dSpriteTweenColor(gameObject=var "Glow", color=(1, 1, 1, 1), duration=0.5)
+    ActivateGameObject(gameObject=var "Glow", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    PlayAudioEvent(audioClip=grey_warrior_sword_2 (sfxstatic_assets_areacoral.bundle), pitchMin=1.3, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=30, everyFrame=false)
+    AnimateZPositionTo(GameObject=Self, ToValue=var "Z Pos", localSpace=false, time=0.5, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=→"FINISHED", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(1, 1, 1, 1), duration=0.4)
+    SetMeshRenderer(gameObject=Self, active=true)
+    SetPosition(gameObject=var "Audio Loop Voice", vector=(unset), x=(unset), y=(unset), z=20, space=1, everyFrame=false, lateUpdate=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=Pirate_Bomber_leap (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Jump In End
+  }
+
+  state Jump In End {
+    SetLayer(gameObject=Self, layer=Enemies(11))
+    ActivateGameObject(gameObject=var "Body Damager", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dSpriteSetColor(gameObject=var "Glow", color=(1, 1, 1, 1), everyframe=false)
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    SetPosition(gameObject=var "Audio Loop Voice", vector=(unset), x=(unset), y=(unset), z=0, space=1, everyFrame=false, lateUpdate=false)
+    on FINISHED → Fall
+  }
+
+  state Glass? {
+    FindNamedChild(gameObject=Self, storeResult=var "Pt Glass")
+    GameObjectIsNull(gameObject=var "Pt Glass", isNull=→"FINISHED", isNotNull=(none), storeResult=(unset), everyFrame=false)
+    PlayParticleEmitter(gameObject=var "Pt Glass", emit=0, resetIfPlaying=false)
+    PlayRandomAudioClipTable(Table=glass_break (sfxdynamic_assets_areaarboriumareadocksareahangareasong.bundle), AudioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    on FINISHED → Adaptive X?
+  }
+
+  state Jump In Pause {
+    WaitRandom(timeMin=0, timeMax=0.25, finishEvent=(none), realTime=false)
+    on FINISHED → Glass?
+  }
+
+  state Set Adaptive {
+    SetBoolValue(boolVariable=var "Adaptive Spawn X", boolValue=true, everyFrame=false)
+    on FINISHED → Jump In Setup
+  }
+
+  state Adaptive X? {
+    BoolTest(boolVariable=var "Adaptive Spawn X", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    CheckTargetDirection(gameObject=Self, target=var "Hero", aboveEvent=(none), belowEvent=(none), rightEvent=(none), leftEvent=(none), aboveBool=(unset), belowBool=(unset), rightBool=var "Hero Is R", leftBool=(unset), selfOffsetX=0, selfOffsetY=0, reverseIfNegativeScale=false, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Hero Is R", floatVariable=var "X Offset", falseValue=11, trueValue=-11, everyFrame=false)
+    GetPosition2d(gameObject=var "Hero", vector_2d=(unset), x=var "Spawn X", y=(unset), space=0, everyFrame=false)
+    FloatAdd(floatVariable=var "Spawn X", add=var "X Offset", everyFrame=false, perSecond=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Jump In Min")
+    FindNamedChild(gameObject=Self, storeResult=var "Jump In Max")
+    GetPosition2d(gameObject=var "Jump In Min", vector_2d=(unset), x=var "Spawn X Min", y=(unset), space=0, everyFrame=false)
+    GetPosition2d(gameObject=var "Jump In Max", vector_2d=(unset), x=var "Spawn X Max", y=(unset), space=0, everyFrame=false)
+    FloatClamp(floatVariable=var "Spawn X", minValue=var "Spawn X Min", maxValue=var "Spawn X Max", everyFrame=false)
+    SetPosition2d(gameObject=Self, vector=(unset), x=var "Spawn X", y=(unset), space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → Jump In
+  }
+
+  state Jump In BG Setup {
+    Tk2dSpriteSetColor(gameObject=var "Glow", color=(1, 1, 1, 0), everyframe=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelSetZ())
+    SetLayer(gameObject=Self, layer=Ignore Raycast(2))
+    SetMeshRenderer(gameObject=Self, active=false)
+    RandomFloat(min=9.006, max=9.007, storeResult=var "Z Pos")
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Z Pos", space=0, everyFrame=false, lateUpdate=false)
+    RandomFloat(min=0.006, max=0.007, storeResult=var "Z Pos")
+    Tk2dSpriteSetColor(gameObject=Self, color=(0, 0, 0, 1), everyframe=false)
+    NextFrameEvent(sendEvent=→"FINISHED")
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Detonator", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Glow", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Ambush Range", storeResult=false, sendEvent="AMBUSH", outOfRangeEvent="", everyFrame=true)
+    on BATTLE START → Jump In Pause
+    on AMBUSH → Adaptive X?
+  }
+
+  state Sleep {
+    ActivateGameObject(gameObject=var "Glow", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=(unset), sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.25, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    on WAKE → Wake
+    on TOOK DAMAGE → Wake
+    on BATTLE START → Battle Pause
+  }
+
+  state Wake {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Rest Sleep Wake", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEvent(audioClip=understore_small_antic (sfxstatic_assets_areaunderstore.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=Pirate_Bomber_alert (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Chase Start
+  }
+
+  state Sit {
+    CheckZPosition(gameObject=Self, compareTo=1, compareToOffset=0, tolerance=0, equal=(none), lessThan=(none), greaterThan=→"MESSHALL", everyFrame=false, space=0)
+    SetRecoilBlocked(Target=Self, IsUpBlocked=true, IsDownBlocked=true, IsLeftBlocked=true, IsRightBlocked=true)
+    ActivateGameObject(gameObject=var "Glow", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Rest Cannonball", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetGravity2dScale(gameObject=Self, gravityScale=0)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=(unset), sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.25, None=(none), ActiveInner=→"WAKE", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    on WAKE → Wake From Sit 1
+    on TOOK DAMAGE → Wake From Sit 1
+    on BATTLE START → Wake From Sit 1
+    on MESSHALL → Messhall
+  }
+
+  state Battle Pause {
+    WaitRandom(timeMin=0, timeMax=0.3, finishEvent=(none), realTime=false)
+    on FINISHED → Wake
+  }
+
+  state Wake From Sit 1 {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Rest Sit Wake", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=understore_small_antic (sfxstatic_assets_areaunderstore.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=Pirate_Bomber_alert (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Wake From Sit 2
+  }
+
+  state Battle Pause 2 {
+    WaitRandom(timeMin=0, timeMax=0.3, finishEvent=(none), realTime=false)
+    on FINISHED → Wake From Sit 1
+  }
+
+  state Wake From Sit 2 {
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    ActivateGameObject(gameObject=var "Rest Cannonball", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetRecoilBlocked(Target=Self, IsUpBlocked=false, IsDownBlocked=false, IsLeftBlocked=false, IsRightBlocked=false)
+    on FINISHED → Wake From Sit End
+  }
+
+  state Wake From Sit End {
+    SetGravity2dScale(gameObject=Self, gravityScale=var "Gravity")
+    on FINISHED → Fall
+  }
+
+  state Messhall {
+    RunFSM(fsmTemplateControl=template=bay_pirate_messhall (fsmtemplatespatch_assets_areabay.bundle) in[Gravity<-var "Gravity", Fly In<-false, Enter<-false, Anim React<-"Rest Sit React", Anim Roar<-"Rest Sit Roar", Anim Roar End<-"Rest Sit Roar End", Anim Enter Antic<-"Rest Sit React Wake", Anim Enter<-"Leap"], finishEvent=(none), everyFrame=false)
+    ActivateGameObject(gameObject=var "Body Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Glow", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on BATTLE START → Messhall Enter
+  }
+
+  state Messhall Enter {
+    RunFSM(fsmTemplateControl=template=bay_pirate_messhall (fsmtemplatespatch_assets_areabay.bundle) in[Gravity<-var "Gravity", Fly In<-false, Enter<-true, Anim React<-"Rest Sit React", Anim Roar<-"Rest Sit Roar", Anim Roar End<-"Rest Sit Roar End", Anim Enter Antic<-"Rest Sit React Wake", Anim Enter<-"Leap"], finishEvent=(none), everyFrame=false)
+    on FINISHED → Jump In End
+  }
+
+  var Gravity: float = 1
+  var Velocity X: float = 0
+  var Jump Speed: float = -10
+  var Angle: float = 0
+  var Z Pos: float = 0
+  var X Offset: float = 0
+  var Spawn X: float = 0
+  var Spawn X Min: float = 0
+  var Spawn X Max: float = 0
+  var Passed Hero: bool = false
+  var Can Turn: bool = false
+  var Facing R: bool = false
+  var Adaptive Spawn X: bool = false
+  var Hero Is R: bool = false
+  var Clip: string = ""
+  var Glow: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Glow
+  var Audio Sizzle: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Audio Sizzle
+  var Pt Walk: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Pt Walk
+  var Wet Wake Effect: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Wet Wake Effect
+  var Audio Loop Run: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Audio Loop Run
+  var Explosion: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Simple Explosion
+  var Self: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber
+  var Body Detonator: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Body Detonator
+  var Body Damager: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Body Damager
+  var Pt Glass: gameObject = <null>
+  var Jump In Max: gameObject = <null>
+  var Jump In Min: gameObject = <null>
+  var Rest Cannonball: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Rest Cannonball
+  var Audio Loop Voice: gameObject = airship states/present/Battle Scene/Wave 2/Bay Pirate Bomber/Audio Loop Voice
+}

@@ -1,0 +1,371 @@
+# Control
+# 2 location(s):
+#   Bay_03 / Bay Squid (1)
+#   Bay_Mansion / Bay Squid (1)
+
+fsm Control {
+  start Init
+  on ZERO HP → Death  // from any state
+
+  state Init {
+    SetParent(gameObject=var "Ink Beam", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    GetDefaultTk2dClipName(gameObject=Self, storeName=var "Anim")
+    StringSwitch(stringVariable=var "Anim", compareTo=["Rest", "Leap In"], sendEvent=[→"REST", →"LEAP IN"], everyFrame=false)
+    on REST → Rest
+    on LEAP IN → Leap In Ready
+  }
+
+  state Rest {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Rest", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    ActivateGameObject(gameObject=var "Rest Collider", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    SetRecoilBlocked(Target=Self, IsUpBlocked=true, IsDownBlocked=true, IsLeftBlocked=true, IsRightBlocked=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=→"WAKE", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on WAKE → Deparent?
+    on TOOK DAMAGE → Deparent?
+  }
+
+  state Wake Antic {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Wake Antic", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEvent(audioClip=great_chef_down_attack_antic (sfxstatic_assets_areadust.bundle), pitchMin=1.1, pitchMax=1.1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Wake
+  }
+
+  state Wake {
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_squid_roar (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    GetParent(gameObject=Self, storeResult=var "Buddy Folder")  // disabled
+    SendEventByName(eventTarget=GameObject(var "Buddy Folder"), sendEvent="WAKE", delay=0.15, everyFrame=false)
+    FireAtTarget(gameObject=Self, target=var "Launch Marker", speed=15, position=(unset), spread=0, everyFrame=false)
+    SetRecoilBlocked(Target=Self, IsUpBlocked=false, IsDownBlocked=false, IsLeftBlocked=false, IsRightBlocked=false)
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=0, space=0, everyFrame=false, lateUpdate=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Wake", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    AnimateRotationToV2(gameObject=Self, fromValue=(unset), toValue=0, worldSpace=false, time=0.17, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=(none), realTime=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    ActivateGameObject(gameObject=var "Wet Wake Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SendMessage(gameObject=var "Unalert Gameobject", delivery=SendMessage, options=0, functionCall=ResetUnalertTimer())
+    on FINISHED → Activate
+  }
+
+  state Fly Aggro {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.4, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    RandomFloat(min=6.5, max=7.5, storeResult=var "Distance")
+    RandomFloat(min=1, max=4, storeResult=var "Min Above Hero")
+    DistanceFly(gameObject=Self, target=var "Hero", distance=var "Distance", speedMax=6, acceleration=0.35, targetsHeight=false, height=(unset), minAboveHero=var "Min Above Hero")
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Spit Range", storeResult=var "In Spit Range", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    SetBoolValueAtRandomTime(BoolVariable=var "Can Spit", BoolValue=true, TimeMin=0.5, TimeMax=1.25, SetOppositeOnStateEntry=true)
+    GetAngleToTarget2D(gameObject=Self, target=var "Hero", offsetX=0, offsetY=0, storeAngle=var "Beam Angle", pause=0, everyFrame=true)
+    FloatInRange(floatVariable=var "Beam Angle", lowerValue=60, upperValue=120, boolVariable=var "Angle Blocked U", trueEvent=(none), falseEvent=(none), everyFrame=true)
+    FloatInRange(floatVariable=var "Beam Angle", lowerValue=240, upperValue=300, boolVariable=var "Angle Blocked D", trueEvent=(none), falseEvent=(none), everyFrame=true)
+    CheckIsBlackThreaded(Target=Self, TrueEvent=(none), FalseEvent=(none), StoreValue=var "Black Threaded", EveryFrame=true)
+    BoolTestMulti(boolVariables=[var "Can Spit", var "In Spit Range", var "Angle Blocked U", var "Angle Blocked D"], boolStates=[true, true, false, false], trueEvent=→"ATTACK", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    RayCast2dV2(fromGameObject=var "Ray Centre", fromPosition=(unset), direction=(1, 0), space=1, distance=5, minDepth=(unset), maxDepth=(unset), hitEvent=(none), noHitEvent=(none), storeDidHit=var "Wall Behind", storeHitObject=var "", storeHitPoint=(unset), storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=1, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    SetBoolValueAtTime(BoolVariable=var "Can Evade", BoolValue=true, Time=0.25, SetOppositeOnStateEntry=true)
+    RandomBoolPercent(storeResult=var "Will Evade", trueChance=50)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Evade Range", storeResult=var "In Evade Range", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    CheckFacingTarget(facingObject=Self, target=var "Hero", spriteFacesRight=false, everyFrame=true, facingEvent=(none), notFacingEvent=(none), facingBool=var "Facing Hero", notFacingBool=(unset))
+    BoolTestMulti(boolVariables=[var "Can Evade", var "Will Evade", var "In Evade Range", var "Wall Behind", var "Facing Hero"], boolStates=[true, true, true, false, true], trueEvent=→"EVADE", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    GetXDistance(gameObject=Self, target=var "Hero", storeResult=var "X Distance", everyFrame=true)
+    FloatTestToBool(float1=var "X Distance", float2=18, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Hero Far Away", everyFrame=true)
+    SetBoolValueAtTime(BoolVariable=var "Can Chase", BoolValue=true, Time=0.25, SetOppositeOnStateEntry=true)
+    BoolAllTrue(boolVariables=[var "Can Chase", var "Hero Far Away"], sendEvent=→"CHASE", storeResult=(unset), everyFrame=true)
+    ShoveFromWall(gameObject=Self, shoveForce=50, rayLength=3, checkUp=true, checkDown=true, checkLeft=true, checkRight=true, everyFrame=true)
+    CompareUnalertTime(alertRange=var "Unalert Range", compareTo=5, lessThanOrEqualEvent=(none), greatherThanEvent=→"UNALERT", greatherThanBool=false, everyFrame=true)
+    on SING → Sing
+    on ATTACK → Spit Antic
+    on EVADE → Evade Antic
+    on TOOK DAMAGE → Dmg Response
+    on CHASE → Chase
+    on UNALERT → Unalert Fly
+    on UNALERT DOWN → Unalert Down
+  }
+
+  state Sing {
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    EnemySingControl(enemyGameObject=Self, audioPlayer=var "Audio Loop Voice", singAudioTable=bay_squid_vocal_sing_loop (sfxdynamicpatch_assets_areabay.bundle), noThreadEffects=false, noPuppetString=false, randomSingStartTime=false, dontStopAudioOnExit=false, altThreadSpawnPoint=<null>)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Sing")
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayRandomAudioClipTable(Table=movement_wet (sfxdynamic_assets_areaboneareacoralareacrawlareagreymoorareashellwood.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.5, None=→"SING DURATION END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on SING DURATION END → Sing End
+  }
+
+  state Sing End {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Sing End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayRandomAudioClipTable(Table=movement_wet (sfxdynamic_assets_areaboneareacoralareacrawlareagreymoorareashellwood.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Spit Antic {
+    CheckIsBlackThreaded(Target=Self, TrueEvent=→"BLACK THREAD", FalseEvent=(none), StoreValue=(unset), EveryFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=true)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Spit Antic", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    GetAngleToTarget2D(gameObject=var "Shot Origin", target=var "Hero", offsetX=0, offsetY=0, storeAngle=var "Beam Angle", pause=0, everyFrame=false)
+    ClampAngleByScale(gameObject=Self, space=0, angleVariable=var "Beam Angle", positiveMinValue=130, positiveMaxValue=230, negativeMinValue=-50, negativeMaxValue=50, everyFrame=false)
+    PlayAudioEvent(audioClip=great_chef_ladle_antic (sfxstatic_assets_areadust.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioStopV2(gameObject=var "Audio Loop Fly", fadeTime=0, cancelOnEarlyExit=false)
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_squid_vocal_short (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=0.5, oneShotClip=bay_squid_shoot_antic (sfxstaticpatch_assets_areabay.bundle))
+    on FINISHED → Angle Offset
+    on CANCEL → Fly Aggro
+    on BLACK THREAD → Queue BT Attack
+  }
+
+  state Antic Beam {
+    SpawnObjectFromGlobalPool(gameObject=Bay Squid Ink Beam (localpoolprefabspatch_assets_areabay.bundle), spawnPoint=var "Shot Origin", position=(unset), rotation=(unset), storeObject=var "Ink Beam")
+    AudioPlaySimple(gameObject=var "Audio Loop Liquid", volume=0.9, oneShotClip=<null>)
+    ActivateGameObject(gameObject=var "Spit Collider", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetPositionToObject2D(gameObject=var "Ink Beam", targetObject=var "Shot Origin", xOffset=0, yOffset=0, everyFrame=true)
+    RandomFloat(min=0.0071, max=0.0079, storeResult=var "Beam Z Pos")
+    SetPosition(gameObject=var "Ink Beam", vector=(unset), x=(unset), y=(unset), z=var "Beam Z Pos", space=0, everyFrame=false, lateUpdate=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Spit")
+    FloatOperator(float1=var "Beam Angle", float2=var "Angle Offset", operation=Add, storeResult=var "Sprite Angle", everyFrame=true)
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Sprite Angle", space=0, everyFrame=true, lateUpdate=false)
+    SetRotation(gameObject=var "Ink Beam", quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Beam Angle", space=0, everyFrame=true, lateUpdate=false)
+    SetRotation(gameObject=var "Ink Beam", quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Beam Angle", space=0, everyFrame=false, lateUpdate=false)
+    SetRotation(gameObject=var "Ink Beam", quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Beam Angle", space=0, everyFrame=false, lateUpdate=true)
+    SendEventByName(eventTarget=GameObject(var "Ink Beam"), sendEvent="BEAM ANTIC", delay=0, everyFrame=false)
+    Wait(time=0.6, finishEvent=→"FINISHED", realTime=false)
+    FloatOperator(float1=var "Beam Angle", float2=180, operation=Add, storeResult=var "Launch Angle", everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.95, brakeOnExit=false)  // disabled
+    FloatAdd(floatVariable=var "Beam Angle", add=var "Beam Angle Rise", everyFrame=true, perSecond=true)  // disabled
+    SetVelocityAsAngle(gameObject=Self, angle=var "Launch Angle", speed=2, everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.975, brakeOnExit=false)
+    PlayParticleEmitterInState(gameObject=var "Pt SpitAntic")
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Sprite Angle", space=0, everyFrame=false, lateUpdate=true)
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Sprite Angle", space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → Beam
+  }
+
+  state Death {
+    ActivateGameObject(gameObject=var "Ink Beam", activate=false, recursive=false, resetOnExit=false, everyFrame=false)  // disabled
+  }
+
+  state Angle Offset {
+    SetFloatValue(floatVariable=var "Angle Offset", floatValue=180, everyFrame=false)
+    SetFloatValue(floatVariable=var "Beam Angle Rise", floatValue=-3, everyFrame=false)
+    SendEventByScale(gameObject=Self, eventTarget=Self, xScale=true, positiveEvent=→"FINISHED", negativeEvent=(none), space=0)
+    SetFloatValue(floatVariable=var "Angle Offset", floatValue=0, everyFrame=false)
+    SetFloatValue(floatVariable=var "Beam Angle Rise", floatValue=3, everyFrame=false)
+    on FINISHED → Antic Beam
+  }
+
+  state Beam {
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=0.9, oneShotClip=bay_squid_shoot (sfxstaticpatch_assets_areabay.bundle))
+    SendEventByName(eventTarget=GameObject(var "Ink Beam"), sendEvent="BEAM FIRE", delay=0, everyFrame=false)
+    SetVelocityAsAngle(gameObject=Self, angle=var "Launch Angle", speed=3, everyFrame=false)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    SetPositionToObject2D(gameObject=var "Ink Beam", targetObject=var "Shot Origin", xOffset=0, yOffset=0, everyFrame=true)
+    DecelerateV2(gameObject=Self, deceleration=0.95, brakeOnExit=true)
+    FloatOperator(float1=var "Beam Angle", float2=var "Angle Offset", operation=Add, storeResult=var "Sprite Angle", everyFrame=true)
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Sprite Angle", space=0, everyFrame=true, lateUpdate=false)
+    SetRotation(gameObject=var "Ink Beam", quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Beam Angle", space=0, everyFrame=true, lateUpdate=false)
+    FloatAdd(floatVariable=var "Beam Angle", add=var "Beam Angle Rise", everyFrame=true, perSecond=true)
+    PlayParticleEmitterInState(gameObject=var "Pt Spit")
+    AudioStopV2(gameObject=var "Audio Loop Liquid", fadeTime=0.25, cancelOnEarlyExit=false)
+    on FINISHED → Beam End
+  }
+
+  state Beam End {
+    SendEventByName(eventTarget=GameObject(var "Ink Beam"), sendEvent="BEAM END", delay=0, everyFrame=false)
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    SetPositionToObject2D(gameObject=var "Ink Beam", targetObject=var "Shot Origin", xOffset=0, yOffset=0, everyFrame=true)
+    on FINISHED → Beam Recover
+  }
+
+  state Beam Recover {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Spit End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SetRotation(gameObject=Self, quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=0, space=0, everyFrame=false, lateUpdate=false)
+    ActivateGameObject(gameObject=var "Spit Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=(unset), oneShotClip=<null>)
+    on FINISHED → Fly Aggro
+  }
+
+  state Activate {
+    ActivateGameObject(gameObject=var "Terrain Detector", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=(unset), oneShotClip=<null>)
+    on FINISHED → Fly Aggro
+  }
+
+  state Leap In Ready {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    SetMeshRenderer(gameObject=Self, active=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    on WAKE → Leap In
+    on BATTLE START → Alt Pos?
+  }
+
+  state Leap In {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Leap In")
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_squid_roar (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=true)
+    RandomFloat(min=40, max=50, storeResult=var "Launch Speed")
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=var "Launch Speed", everyFrame=false)
+    SpawnObjectFromGlobalPool(gameObject=Splash Out White (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Self", position=(0, 0.5, 0), rotation=(unset), storeObject=var "")
+    FlingObjectsFromGlobalPoolTimeActive(gameObject=Spatter White R (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Self", position=(unset), frequency=0.03, spawnMin=1, spawnMax=1, speedMin=0, speedMax=1, angleMin=0, angleMax=360, originVariationX=0.5, originVariationY=0.5, startDelay=0, active=true)
+    PlayAudioEvent(audioClip=swamp_muckman_water_emerge (sfxstatic_assets_areaswamp.bundle), pitchMin=1, pitchMax=1.2, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=enemy_splash_in_water (sfxstatic_assets_water.bundle), pitchMin=1.25, pitchMax=1.35, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Activate
+  }
+
+  state Battle Pause {
+    WaitRandom(timeMin=0, timeMax=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Leap In
+  }
+
+  state Evade Antic {
+    DistanceFly(gameObject=Self, target=var "Hero", distance=9, speedMax=4, acceleration=0.35, targetsHeight=false, height=(unset), minAboveHero=3)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Evade", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=bay_squid_evade (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Evade
+  }
+
+  state Evade {
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SetVelocityByScale(gameObject=Self, speed=24, ySpeed=5, everyFrame=false)
+    DecelerateXY(gameObject=Self, decelerationX=0.95, decelerationY=0.975, brakeOnExit=false)
+    PlayParticleEmitter(gameObject=var "Pt EvadeCloud", emit=0, resetIfPlaying=false)
+    on FINISHED → Evade End
+  }
+
+  state Evade End {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Spit Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=false)
+    on ATTACK → Spit Antic
+    on FINISHED → Fly Aggro
+  }
+
+  state Dmg Response {
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    DistanceFly(gameObject=Self, target=var "Hero", distance=9, speedMax=6, acceleration=0.35, targetsHeight=false, height=(unset), minAboveHero=3)
+    WaitRandom(timeMin=0.15, timeMax=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Dmg To Spit?
+  }
+
+  state Dmg To Spit? {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Spit Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=false)
+    on ATTACK → Spit Antic
+    on FINISHED → Fly Aggro
+  }
+
+  state Chase {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Chase")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    DistanceFly(gameObject=Self, target=var "Hero", distance=9, speedMax=12, acceleration=0.45, targetsHeight=false, height=(unset), minAboveHero=3)
+    GetXDistance(gameObject=Self, target=var "Hero", storeResult=var "X Distance", everyFrame=true)
+    FloatCompare(float1=var "X Distance", float2=16, tolerance=0, equal=(none), lessThan=→"FINISHED", greaterThan=(none), everyFrame=true)
+    CompareUnalertTime(alertRange=var "Unalert Range", compareTo=5, lessThanOrEqualEvent=(none), greatherThanEvent=→"UNALERT", greatherThanBool=false, everyFrame=true)
+    on FINISHED → Chase End
+    on UNALERT → Unalert Fly
+    on UNALERT DOWN → Unalert Down
+  }
+
+  state Chase End {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Chase End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    DecelerateV2(gameObject=Self, deceleration=0.95, brakeOnExit=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Alt Pos? {
+    GetXDistance(gameObject=Self, target=var "Hero", storeResult=var "X Distance", everyFrame=false)
+    GetXDistance(gameObject=var "Spawn Point Alt", target=var "Hero", storeResult=var "X Distance Alt", everyFrame=false)
+    FloatCompare(float1=var "X Distance", float2=var "X Distance Alt", tolerance=0, equal=→"FINISHED", lessThan=(none), greaterThan=→"FINISHED", everyFrame=false)
+    SetPositionToObject2D(gameObject=Self, targetObject=var "Spawn Point Alt", xOffset=0, yOffset=0, everyFrame=false)
+    on FINISHED → Battle Pause
+  }
+
+  state Deparent? {
+    BoolTest(boolVariable=var "Deparent On Wake", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    SetParent(gameObject=Self, parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    on FINISHED → Wake Antic
+  }
+
+  state Unalert Fly {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    IdleBuzzV2(gameObject=Self, waitMin=0.5, waitMax=1, speedMax=2.5, accelerationMax=15, roamingRangeX=2, roamingRangeY=0.5, manualStartPos=(unset))
+    FaceDirection(gameObject=Self, spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", everyFrame=true, pauseBetweenTurns=true, pauseTime=0.5)
+    ShoveFromWall(gameObject=Self, shoveForce=10, rayLength=2, checkUp=true, checkDown=true, checkLeft=true, checkRight=true, everyFrame=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Unalert Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    on WAKE → Unalert Wake
+    on TOOK DAMAGE → Unalert Wake
+  }
+
+  state Unalert Wake {
+    SendMessage(gameObject=var "Unalert Gameobject", delivery=SendMessage, options=0, functionCall=ResetUnalertTimer())
+    on FINISHED → Fly Aggro
+  }
+
+  state Unalert Down {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    DecelerateXY(gameObject=Self, decelerationX=0.95, decelerationY=(unset), brakeOnExit=false)
+    AccelerateToY(gameObject=Self, accelerationFactor=0.5, targetSpeed=-4)
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Unalert Fly
+  }
+
+  state Queue BT Attack {
+    BlackThreadSetAttackQueued(Target=Self, SetAttackQueued=true)
+    on FINISHED → Fly Aggro
+  }
+
+  var Deparent On Wake: bool = false
+  var Called By Friends: bool = false
+  var Buddy Folder: gameObject = <null>
+
+  var Beam Angle: float = 0
+  var Angle Offset: float = 0
+  var Sprite Angle: float = 0
+  var Beam Z Pos: float = 0
+  var Launch Angle: float = 0
+  var Beam Angle Rise: float = 0
+  var Launch Speed: float = 0
+  var X Distance: float = 0
+  var X Distance Alt: float = 0
+  var Distance: float = 0
+  var Min Above Hero: float = 0
+  var In Spit Range: bool = false
+  var Can Spit: bool = false
+  var Angle Blocked U: bool = false
+  var Angle Blocked D: bool = false
+  var Wall Behind: bool = false
+  var Can Evade: bool = false
+  var Will Evade: bool = false
+  var In Evade Range: bool = false
+  var Facing Hero: bool = false
+  var Hero Far Away: bool = false
+  var Can Chase: bool = false
+  var Black Threaded: bool = false
+  var Anim: string = ""
+  var Rest Collider: gameObject = Bay Squid (1)/Rest Collider
+  var Launch Marker: gameObject = Bay Squid (1)/Launch Marker
+  var Audio Loop Voice: gameObject = Bay Squid (1)/Audio Loop Voice
+  var Shot Origin: gameObject = Bay Squid (1)/Shot Origin
+  var Ink Beam: gameObject = <null>
+  var Terrain Detector: gameObject = Bay Squid (1)/Terrain Detector
+  var Spit Collider: gameObject = Bay Squid (1)/Spit Collider
+  var Self: gameObject = Bay Squid (1)
+  var Ray Centre: gameObject = Bay Squid (1)/Ray Centre
+  var Spawn Point Alt: gameObject = Bay Squid (1)/Spawn Point Alt
+  var Pt SpitAntic: gameObject = Bay Squid (1)/Pt SpitAntic
+  var Pt Spit: gameObject = Bay Squid (1)/Pt Spit
+  var Wet Wake Effect: gameObject = Bay Squid (1)/Wet Wake Effect
+  var Pt EvadeCloud: gameObject = Bay Squid (1)/Pt EvadeCloud
+  var Unalert Gameobject: gameObject = Bay Squid (1)/Unalert Range
+  var Alert Range Obj: gameObject = <null>
+  var Audio Loop Fly: gameObject = Bay Squid (1)/Audio Loop Fly
+  var Audio Loop Liquid: gameObject = Bay Squid (1)/Audio Loop Liquid
+  var Unalert Range: object = Bay Squid (1)/Unalert Range@AlertRange
+}

@@ -1,0 +1,544 @@
+# Play Control
+# 1 location(s):
+#   Bay_Island_Tavern_Interior / NPC States/Normal/Tavern Dice Game/Play Point
+
+fsm Play Control {
+  start Init
+
+  state Init {
+    SetMeshRenderer(gameObject=var "Dice Hornet", active=false)
+    ActivateGameObject(gameObject=var "Dice Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateAllChildren(gameObject=var "Hornet Dice", activate=false)
+    ActivateGameObject(gameObject=var "Camlock Play", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Met? Prompt
+  }
+
+  state Idle {
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    WaitRandom(timeMin=2, timeMax=3, finishEvent=→"IDLE THROW", realTime=false)
+    on IDLE THROW → Idle Roll Start
+    on INTERACT → Met?
+  }
+
+  state Game Start {
+    PlayerdataIntCompare(playerdataInt="TavernDiceGameBank", compareTo=0, equal=(none), lessThan=→"DEFEATED", greaterThan=(none))
+    GetPlayerDataInt(intName="geo", storeValue=var "Rosaries")
+    IntCompare(integer1=var "Rosaries", integer2=var "Wager Amount", equal=(none), lessThan=→"NOT ENOUGH", greaterThan=(none), everyFrame=false)
+    ActivateGameObject(gameObject=var "Camlock Play", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    AudioStop(gameObject=var "Audio Loop DiceRoll", fadeTime=0)
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    SetMeshRenderer(gameObject=var "Dice Hornet", active=true)
+    PlayAudioEvent(audioClip=trobbio_recover_or_general_foley_movement (sfxstatic_assets_shared.bundle), pitchMin=0.85, pitchMax=0.85, volume=0.7, audioPlayerPrefab=var "", spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice Hornet", clipName="Hornet Game Start", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    SetIsKinematic2d(gameObject=var "Hero", isKinematic=true)
+    on FINISHED → Give Anim
+    on NOT ENOUGH → Not Enough
+    on DEFEATED → Defeated
+  }
+
+  state Give Anim {
+    PlayAudioEvent(audioClip=dicegame_sos_grab_from_air (sfxstaticpatch_assets_areabay.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=soft_landing_sand (sfxstatic_assets_areacoral.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    ActivateGameObject(gameObject=var "Dice Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dWatchAnimationEvents(gameObject=var "Dice Hornet", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Dice Idle
+  }
+
+  state Dice Idle {
+    Tk2dPlayAnimation(gameObject=var "Dice Hornet", animLibName="", clipName="Hornet Dice Idle")
+    ListenForMenuActionsV2(EventTarget=Self, SubmitPressed=→"PRESS", CancelPressed=(none), ExtraPressed=(none), SuperPressed=(none), IgnoreAttack=false)
+    ShowControlReminderSingle(AppearEvent="", DisappearEvent="HIDE_DICE_PROMPT", PlayerDataBool="", FadeInDelay=0, FadeInTime=1, FadeOutTime=0.5, Text={Sheet="UI", Key="CTRL_ROLL"}, Prompt={Sheet="", Key=""}, Button=MENU_SUBMIT, DisappearOnButtonPress=true)
+    on PRESS → Roll Start
+  }
+
+  state Roll Start {
+    SendEventToRegister(eventName="HIDE_DICE_PROMPT")
+    SetBoolValue(boolVariable=var "Perfect Timing", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Perfect Roll", boolValue=false, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Dice Hornet", animLibName="", clipName="Hornet Roll")
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="ROLL", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="ROLL", delay=0, everyFrame=false)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    SetAudioClip(gameObject=var "Audio Loop DiceRoll", audioClip=dicegame_sos_hornet_diceroll_loop (sfxstaticpatch_assets_areabay.bundle), autoPlay=true, stopOnExit=false)
+    on FINISHED → Rolling
+  }
+
+  state Rolling {
+    ListenForMenuSubmit(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=(none), isNotPressed=→"RELEASE")
+    RandomFloat(min=0.85, max=1.15, storeResult=var "Roll Speed")
+    SetFloatValue(floatVariable=var "Roll Time", floatValue=0, everyFrame=false)
+    FloatAdd(floatVariable=var "Roll Time", add=var "Roll Speed", everyFrame=true, perSecond=true)
+    FloatOperator(float1=var "Roll Time", float2=var "Perfect Roll Time", operation=Divide, storeResult=var "Perfect Progress", everyFrame=true)
+    FloatOperator(float1=var "Perfect Progress", float2=0.5, operation=Multiply, storeResult=var "Pitch Add", everyFrame=true)
+    FloatOperator(float1=1, float2=var "Pitch Add", operation=Add, storeResult=var "Pitch", everyFrame=true)
+    SetAudioPitch(gameObject=var "Audio Loop DiceRoll", pitch=var "Pitch", everyFrame=true)
+    Wait(time=var "Perfect Roll Time", finishEvent=→"FINISHED", realTime=false)
+    on RELEASE → Throw Antic
+    on FINISHED → Wait For Anim Loop
+  }
+
+  state Throw Antic {
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice Hornet", clipName="Hornet Throw", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    AudioStop(gameObject=var "Audio Loop DiceRoll", fadeTime=0)
+    SetAudioPitch(gameObject=var "Audio Loop DiceRoll", pitch=1, everyFrame=false)
+    on FINISHED → Perfect?
+  }
+
+  state Throw {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="THROW", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="THROW", delay=0, everyFrame=false)
+    PlayAudioEvent(audioClip=dicegame_sos_throw_dice (sfxstaticpatch_assets_areabay.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    ActivateAllChildren(gameObject=var "Hornet Dice", activate=true)
+    SetPositionToObject2D(gameObject=var "Die B", targetObject=var "Hornet Dice", xOffset=0, yOffset=0, everyFrame=false)
+    SetPositionToObject2D(gameObject=var "Die A", targetObject=var "Hornet Dice", xOffset=0, yOffset=0, everyFrame=false)
+    SetPositionToObject2D(gameObject=var "Die C", targetObject=var "Hornet Dice", xOffset=0, yOffset=0, everyFrame=false)
+    TranslateRandom(gameObject=var "Die B", translateMin=(-0.2, -0.2, 0), translateMax=(0.2, 0.2, 0), space=1)
+    TranslateRandom(gameObject=var "Die A", translateMin=(-0.2, -0.2, 0), translateMax=(0.2, 0.2, 0), space=1)
+    TranslateRandom(gameObject=var "Die C", translateMin=(-0.2, -0.2, 0), translateMax=(0.2, 0.2, 0), space=1)
+    RandomFloatEither(value1=var "Angular Velocity Min", value2=var "Angular Velocity Max", storeResult=var "Angular Velocity")
+    SetAngularVelocity2d(gameObject=var "Die B", angularVelocity=var "Angular Velocity", everyFrame=false)
+    RandomFloatEither(value1=var "Angular Velocity Min", value2=var "Angular Velocity Max", storeResult=var "Angular Velocity")
+    SetAngularVelocity2d(gameObject=var "Die A", angularVelocity=var "Angular Velocity", everyFrame=false)
+    RandomFloatEither(value1=var "Angular Velocity Min", value2=var "Angular Velocity Max", storeResult=var "Angular Velocity")
+    SetAngularVelocity2d(gameObject=var "Die C", angularVelocity=var "Angular Velocity", everyFrame=false)
+    FlingObjects(containerObject=var "Hornet Dice", adjustPosition=(unset), randomisePosition=(unset), speedMin=4, speedMax=6, angleMin=110, angleMax=130, space=0)
+    WaitRandom(timeMin=1.5, timeMax=1.75, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Combine Pause
+  }
+
+  state Combine Pause {
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Who Won?
+  }
+
+  state Hornet Choice {
+    GetPlayerDataInt(intName="geo", storeValue=var "Rosaries")
+    IntCompare(integer1=var "Rosaries", integer2=var "Wager Amount", equal=(none), lessThan=→"NOT ENOUGH", greaterThan=(none), everyFrame=false)
+    ListenForMenuActionsV2(EventTarget=Self, SubmitPressed=→"PRESS", CancelPressed=→"EXIT", ExtraPressed=(none), SuperPressed=(none), IgnoreAttack=false)
+    ShowControlReminderSingleGroup(DisappearEvent="HIDE_DICE_PROMPT", PlayerDataBool="", FadeInDelay=0, FadeInTime=1, FadeOutTime=0.5, Groups=[{Text={Sheet="UI", Key="CTRL_ROLL"}, Prompt={Sheet="", Key=""}, Button=HeroActionButton(8)}, {Text={Sheet="UI", Key="CTRL_STOP"}, Prompt={Sheet="", Key=""}, Button=HeroActionButton(9)}], DisappearOnButtonPress=false)
+    on NOT ENOUGH → Rosaries Depleted
+    on PRESS → Hornet Collect 1
+    on EXIT → Return Dice 1
+  }
+
+  state Hornet Collect 1 {
+    SendEventToRegister(eventName="HIDE_DICE_PROMPT")
+    PlayAudioEvent(audioClip=dicegame_sos_grab_from_air (sfxstaticpatch_assets_areabay.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="GRAB", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="GRAB", delay=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice Hornet", clipName="Hornet Pickup", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    on FINISHED → Hornet Collect 2
+  }
+
+  state Hornet Collect 2 {
+    ActivateAllChildren(gameObject=var "Hornet Dice", activate=false)
+    Tk2dWatchAnimationEvents(gameObject=var "Dice Hornet", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Roll Start
+  }
+
+  state Return Dice 1 {
+    SendEventToRegister(eventName="HIDE_DICE_PROMPT")
+    PlayAudioEvent(audioClip=dicegame_grab_from_air (sfxstatic_assets_areacoral.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="GRAB", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="GRAB", delay=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice Hornet", clipName="Hornet Pickup", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    on FINISHED → Return Dice 2
+  }
+
+  state Return Dice 2 {
+    ActivateGameObject(gameObject=var "Dice Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateAllChildren(gameObject=var "Hornet Dice", activate=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice Hornet", clipName="Hornet Game End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → End Game
+  }
+
+  state End Game {
+    ActivateGameObject(gameObject=var "Camlock Play", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    SetMeshRenderer(gameObject=var "Dice Hornet", active=false)
+    SetIsKinematic2d(gameObject=var "Hero", isKinematic=false)
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=StartAnimationControlToIdle())
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=RegainControl())
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Replayable
+  }
+
+  state Replayable {
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    on FINISHED → Idle Mutter Start
+  }
+
+  state Who Won? {
+    BoolTest(boolVariable=var "Perfect Roll", isTrue=→"HORNET", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Always Win", isTrue=→"HORNET", isFalse=(none), everyFrame=false)
+    SendRandomEvent(events=[→"NPC", →"HORNET"], weights=[1, 0.5], delay=0)
+    on NPC → Which One?
+    on HORNET → Hero Won
+  }
+
+  state Lose Rosaries {
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=TakeGeo(var "Wager Amount"))
+    PlayerDataIntAdd(intName="TavernDiceGameBank", amount=var "Wager Amount")
+    on FINISHED → End Pause
+  }
+
+  state Gain Rosaries {
+    IntOperator(integer1=var "Wager Amount", integer2=2, operation=Multiply, storeResult=var "Wager Win", everyFrame=false)
+    IntOperator(integer1=var "Wager Amount", integer2=-2, operation=Multiply, storeResult=var "Wager Loss", everyFrame=false)
+    PlayerDataIntAdd(intName="TavernDiceGameBank", amount=var "Wager Loss")
+    PlayerdataIntCompare(playerdataInt="TavernDiceGameBank", compareTo=0, equal=(none), lessThan=→"NPC DEPLETED", greaterThan=(none))
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=AddGeo(var "Wager Win"))
+    on NPC DEPLETED → NPC Complain
+    on FINISHED → End Pause
+  }
+
+  state End Pause {
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Hornet Choice
+  }
+
+  state Rosaries Depleted {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_NOTENOUGH", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Rosaries Depleted End
+  }
+
+  state Not Enough {
+    GetPlayerDataVariable(VariableName="TavernDiceGameNotEnough", StoreValue=var "Not Enough First")
+    ConvertBoolToString(boolVariable=var "Not Enough First", stringVariable=var "NOT ENOUGH CELL", falseString="TAVERN_DICE_NOTENOUGH", trueString="TAVERN_DICE_NOTENOUGH_REPEAT", everyFrame=false)
+    SetPlayerDataVariable(VariableName="TavernDiceGameNotEnough", SetValue=true)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "NOT ENOUGH CELL", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End
+  }
+
+  sequence state Talk End {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK EXIT", delay=0, everyFrame=false)
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Idle Mutter Start
+  }
+
+  sequence state Rosaries Depleted End {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK EXIT", delay=0, everyFrame=false)
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Return Dice 1
+  }
+
+  state Pilgrim Depleted {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_REFUSE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Hornet Get Pause
+  }
+
+  state Defeated {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_REFUSE_REPEAT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End
+  }
+
+  state Perfect? {
+    FloatInRange(floatVariable=var "Roll Time", lowerValue=3.8, upperValue=4.2, boolVariable=(unset), trueEvent=(none), falseEvent=→"STANDARD", everyFrame=false)  // disabled
+    BoolTest(boolVariable=var "Perfect Timing", isTrue=(none), isFalse=→"STANDARD", everyFrame=false)
+    ActivateAllChildren(gameObject=var "Hornet Dice", activate=true)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Small Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    PlayRandomAudioClipTableV3(Table=Attack Normal Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=var "Hero", SpawnPosition=(0, 0, 0), ForcePlay=true, StoreSpawned=var "")
+    SendMessage(gameObject=var "Die B", delivery=SendMessage, options=0, functionCall=flashFocusHeal())
+    SendMessage(gameObject=var "Die A", delivery=SendMessage, options=0, functionCall=flashFocusHeal())
+    SendMessage(gameObject=var "Die C", delivery=SendMessage, options=0, functionCall=flashFocusHeal())
+    SetBoolValue(boolVariable=var "Perfect Roll", boolValue=true, everyFrame=false)
+    on FINISHED → Throw
+    on STANDARD → Standard
+  }
+
+  state Standard {
+    PlayRandomAudioClipTable(Table=Attack Normal Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))  // disabled
+    on FINISHED → Throw
+  }
+
+  sequence state Hornet Get Pause {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK EXIT", delay=0, everyFrame=false)
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    Wait(time=0.4, finishEvent=(none), realTime=false)
+    on FINISHED → Return Dice 1
+  }
+
+  state Rolling 2 {
+    ListenForMenuSubmit(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=(none), isNotPressed=→"RELEASE")
+    FloatAdd(floatVariable=var "Roll Time", add=var "Roll Speed", everyFrame=true, perSecond=true)
+    EaseFloat(fromValue=var "Pitch", toValue=1, floatVariable=var "Pitch", time=0.75, speed=(unset), delay=(unset), easeType=21, reverse=false, finishEvent=(none), realTime=false)
+    SetAudioPitch(gameObject=var "Audio Loop DiceRoll", pitch=var "Pitch", everyFrame=true)
+    SetBoolValue(boolVariable=var "Perfect Timing", boolValue=false, everyFrame=false)
+    on RELEASE → Throw Antic
+  }
+
+  state Wait For Anim Loop {
+    ListenForMenuSubmit(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=(none), isNotPressed=→"RELEASE")
+    Tk2dWatchAnimationEvents(gameObject=var "Dice Hornet", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    on RELEASE → Throw Antic
+    on FINISHED → Perfect Anim
+  }
+
+  state Perfect Anim {
+    SetBoolValue(boolVariable=var "Perfect Timing", boolValue=true, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Dice Hornet", animLibName="", clipName="Hornet Roll Special")
+    Wait(time=0.3, finishEvent=→"FINISHED", realTime=false)
+    PlayAudioEvent(audioClip=dicegame_start_floating_finish_join (sfxstatic_assets_areacoral.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    ListenForMenuSubmit(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=(none), isNotPressed=→"RELEASE")
+    on FINISHED → Rolling 2
+    on RELEASE → Throw Antic
+  }
+
+  sequence state Puffer Cheer {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="DEFEATED", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="CUSTOM", delay=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=NPC States/Normal/Tavern Dice Game/Tavern Dice Puffer Variant/Audio Voice, audioClipTable=gree_win (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice NPC Puffer", clipName="Dice Puffer Cheer", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=0.7, timeMax=1, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWaitV2(Target=var "Dice NPC Puffer", ClipName="Dice Puffer Cheer End", AnimationCompleteEvent=(none))
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="WATCH", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="DEFEAT END", delay=0, everyFrame=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → Lose Rosaries
+  }
+
+  sequence state NPC Complain {
+    PlayRandomAudioClipTableV3(Table=gree_lose (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    PlayRandomAudioClipTableV3(Table=gammel_defeat_grunt (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="CUSTOM", delay=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice NPC Puffer", clipName="Dice Puffer Complain", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=1, timeMax=1.2, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWaitV2(Target=var "Dice NPC Puffer", ClipName="Dice Puffer Cheer End", AnimationCompleteEvent=(none))
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="WATCH", delay=0, everyFrame=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → Pilgrim Depleted
+  }
+
+  state Idle Roll Start {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=true, UseChildren=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="ROLL", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="ROLL", delay=0, everyFrame=false)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    SetAudioClip(gameObject=var "Audio Loop DiceRoll", audioClip=dicegame_sos_hornet_diceroll_loop (sfxstaticpatch_assets_areabay.bundle), autoPlay=true, stopOnExit=false)
+    on FINISHED → Idle Throw
+  }
+
+  state Idle Throw {
+    AudioStop(gameObject=var "Audio Loop DiceRoll", fadeTime=0)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="THROW SILENT", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="THROW SILENT", delay=0, everyFrame=false)
+    PlayAudioEvent(audioClip=dicegame_throw_dice (sfxstatic_assets_areacoral.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    WaitRandom(timeMin=2.5, timeMax=2.75, finishEvent=→"FINISHED", realTime=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.5, None=(none), ActiveInner=(none), ActiveOuter=→"SING", IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on FINISHED → Which One? 2
+    on SING → Sing Delay
+  }
+
+  state Idle Return Dice {
+    PlayAudioEvent(audioClip=dicegame_sos_grab_from_air (sfxstaticpatch_assets_areabay.bundle), pitchMin=0.95, pitchMax=1.05, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="GRAB", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="GRAB", delay=0, everyFrame=false)
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Idle Mutter Start
+  }
+
+  state Met? Prompt {
+    SetInteractableLabel(Target=Self, Label=Speak, UseChildren=false)
+    PlayerDataBoolTrueAndFalse(trueBool="bayHugeGullChasedFromTavern", falseBool="TavernDiceGameHugeGull", isTrue=→"FINISHED", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="upgradedSeafarerCrest", falseBool="TavernDiceGameEndConvo", isTrue=→"FINISHED", isFalse=(none))
+    PlayerDataBoolTest(boolName="TavernDiceGameMet", isTrue=(none), isFalse=→"FINISHED")
+    GetPlayerDataBool(boolName="TavernDiceBlueIsland", storeValue=var "Talked Blue Island")
+    GetQuestState(IsAccepted=var "Lightning Quest Accepted", IsCompleted=var "Lightning Quest Completed", Quest=Obtain Lightning Shield (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    BoolAnyTrue(boolVariables=[var "Lightning Quest Accepted", var "Lightning Quest Completed"], sendEvent=(none), storeResult=var "Lightning Quest Accepted", everyFrame=false)
+    GetPlayerDataBool(boolName="DiscoveredLocation_Blue", storeValue=var "Discovered Blue Island")
+    BoolTestMulti(boolVariables=[var "Talked Blue Island", var "Discovered Blue Island", var "Lightning Quest Accepted"], boolStates=[false, true, false], trueEvent=→"FINISHED", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Play_Game, UseChildren=false)
+    on FINISHED → Idle Mutter Start
+  }
+
+  state Met? {
+    AudioStopV2(gameObject=var "Mutter Loop", fadeTime=0, cancelOnEarlyExit=false)
+    SetBoolValue(boolVariable=var "Idle Mutter Playing", boolValue=false, everyFrame=false)
+    PlayerDataBoolTrueAndFalse(trueBool="bayHugeGullChasedFromTavern", falseBool="TavernDiceGameHugeGull", isTrue=→"GULL", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="upgradedSeafarerCrest", falseBool="TavernDiceGameEndConvo", isTrue=→"DEFEATED", isFalse=(none))
+    PlayerDataBoolTest(boolName="TavernDiceGameMet", isTrue=(none), isFalse=→"FALSE")
+    GetPlayerDataBool(boolName="TavernDiceBlueIsland", storeValue=var "Talked Blue Island")
+    GetQuestState(IsAccepted=var "Lightning Quest Accepted", IsCompleted=var "Lightning Quest Completed", Quest=Obtain Lightning Shield (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    BoolAnyTrue(boolVariables=[var "Lightning Quest Accepted", var "Lightning Quest Completed"], sendEvent=(none), storeResult=var "Lightning Quest Accepted", everyFrame=false)
+    GetPlayerDataBool(boolName="DiscoveredLocation_Blue", storeValue=var "Discovered Blue Island")
+    BoolTestMulti(boolVariables=[var "Talked Blue Island", var "Discovered Blue Island", var "Lightning Quest Accepted"], boolStates=[false, true, false], trueEvent=→"BLUE", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    on FALSE → Meet
+    on DEFEATED → Captain Defeated
+    on GULL → Huge Gull
+    on FINISHED → Game Start
+    on BLUE → Blue Island
+  }
+
+  state Meet {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Play_Game, UseChildren=false)
+    SetPlayerDataBool(boolName="TavernDiceGameMet", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_MEET", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End to Prompt
+  }
+
+  state Which One? {
+    SendRandomEvent(events=[→"PUFFER", →"REGULAR"], weights=[0.5, 0.5], delay=0)
+    on PUFFER → Puffer Cheer
+    on REGULAR → Regular Cheer
+  }
+
+  sequence state Regular Cheer {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="DEFEATED", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="CUSTOM", delay=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=NPC States/Normal/Tavern Dice Game/Tavern Dice Regular/Audio Voice, audioClipTable=gammel_win (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice NPC Regular", clipName="Dice Regular Sing", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=0.7, timeMax=1, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWaitV2(Target=var "Dice NPC Regular", ClipName="Dice Regular Sing End", AnimationCompleteEvent=(none))
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="WATCH", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="DEFEAT END", delay=0, everyFrame=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → Lose Rosaries
+  }
+
+  sequence state Puffer Cheer 2 {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="CUSTOM", delay=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice NPC Puffer", clipName="Dice Puffer Cheer", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=0.7, timeMax=1, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWaitV2(Target=var "Dice NPC Puffer", ClipName="Dice Puffer Cheer End", AnimationCompleteEvent=(none))
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="WATCH", delay=0, everyFrame=false)
+    on FINISHED → Mid Round Idle
+  }
+
+  state Which One? 2 {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=(none), ActiveOuter=→"SING", IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=false)
+    SendRandomEvent(events=[→"PUFFER", →"REGULAR", (none)], weights=[0.15, 0.15, 0.7], delay=0)  // disabled
+    on PUFFER → Puffer Cheer 2
+    on REGULAR → Regular Cheer 2
+    on FINISHED → Idle Return Dice
+    on SING → Sing Delay
+  }
+
+  sequence state Regular Cheer 2 {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="CUSTOM", delay=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Dice NPC Regular", clipName="Dice Regular Sing", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=0.7, timeMax=1, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWaitV2(Target=var "Dice NPC Regular", ClipName="Dice Regular Sing End", AnimationCompleteEvent=(none))
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="WATCH", delay=0, everyFrame=false)
+    on FINISHED → Mid Round Idle
+  }
+
+  state Captain Defeated {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Play_Game, UseChildren=false)
+    SetPlayerDataBool(boolName="TavernDiceGameMet", value=true)
+    SetPlayerDataBool(boolName="TavernDiceGameEndConvo", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_CAPTAIN_DEFEATED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End to Prompt
+  }
+
+  state Huge Gull {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Play_Game, UseChildren=false)
+    SetPlayerDataBool(boolName="TavernDiceGameMet", value=true)
+    SetPlayerDataBool(boolName="TavernDiceGameHugeGull", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_GULL_ATTACK_AFTER", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End to Prompt
+  }
+
+  state Blue Island {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK ENTER", delay=0, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Play_Game, UseChildren=false)
+    SetPlayerDataBool(boolName="TavernDiceGameMet", value=true)
+    SetPlayerDataBool(boolName="TavernDiceBlueIsland", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_DICE_BLUE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Talk End
+  }
+
+  sequence state Talk End to Prompt {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="TALK EXIT", delay=0, everyFrame=false)
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Met? Prompt
+  }
+
+  sequence state Hero Won {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="DEFEATED", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="DEFEATED", delay=0, everyFrame=false)
+    Wait(time=1.5, finishEvent=(none), realTime=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="DEFEAT END", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="DEFEAT END", delay=0, everyFrame=false)
+    on FINISHED → Gain Rosaries
+  }
+
+  state Mid Round Idle {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=(none), ActiveOuter=→"SING", IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Idle Return Dice
+    on SING → Sing Delay
+  }
+
+  state Sing Delay {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=→"CANCEL", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on CANCEL → Mid Round Idle
+    on FINISHED → Sing
+  }
+
+  state Sing {
+    AudioStopV2(gameObject=var "Mutter Loop", fadeTime=0, cancelOnEarlyExit=false)
+    SetBoolValue(boolVariable=var "Idle Mutter Playing", boolValue=false, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="SING", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="SING", delay=0, everyFrame=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.5, MaxReactDelay=0.7, None=→"CANCEL", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on CANCEL → Sing End
+  }
+
+  state Sing End {
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Regular"), sendEvent="SING END", delay=0, everyFrame=false)
+    SendEventByNameV2(eventTarget=GameObject(var "Dice NPC Puffer"), sendEvent="SING END", delay=0, everyFrame=false)
+    on FINISHED → Mid Round Idle
+  }
+
+  state Idle Mutter Start {
+    BoolTest(boolVariable=var "Idle Mutter Playing", isTrue=→"FINISHED", isFalse=(none), everyFrame=false)
+    SetRandomAudioClipFromTable(Table=gree_gammel_idle_mutter_loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Mutter Loop", AutoPlay=true, delay=0)
+    SetBoolValue(boolVariable=var "Idle Mutter Playing", boolValue=true, everyFrame=false)
+    on FINISHED → Idle
+  }
+
+  var Angular Velocity: float = 0
+  var Angular Velocity Min: float = -5000
+  var Angular Velocity Max: float = 5000
+  var Pitch: float = 0
+  var Roll Time: float = 0
+  var Roll Speed: float = 0
+  var Perfect Progress: float = 0
+  var Pitch Add: float = 0
+  var Perfect Roll Time: float = 4
+  var Wager Amount: int = 6
+  var Rosaries: int = 0
+  var Wager Loss: int = 0
+  var Wager Win: int = 0
+  var Perfect Roll: bool = false
+  var Always Win: bool = false
+  var Perfect Timing: bool = false
+  var Not Enough First: bool = false
+  var Discovered Blue Island: bool = false
+  var Lightning Quest Accepted: bool = false
+  var Lightning Quest Completed: bool = false
+  var Talked Blue Island: bool = false
+  var Idle Mutter Playing: bool = false
+  var NOT ENOUGH CELL: string = ""
+  var Audio Loop DiceRoll: gameObject = NPC States/Normal/Tavern Dice Game/Play Point/Audio Loop DiceRoll
+  var Dice Hornet: gameObject = NPC States/Normal/Tavern Dice Game/Play Point/Dice Hornet
+  var Dice Idle: gameObject = NPC States/Normal/Tavern Dice Game/Hornet Dice Idle
+  var Dice NPC Puffer: gameObject = NPC States/Normal/Tavern Dice Game/Tavern Dice Puffer Variant
+  var Dice NPC Regular: gameObject = NPC States/Normal/Tavern Dice Game/Tavern Dice Regular
+  var Die A: gameObject = NPC States/Normal/Tavern Dice Game/Hornet Dice Active/Die A
+  var Die B: gameObject = NPC States/Normal/Tavern Dice Game/Hornet Dice Active/Die B
+  var Die C: gameObject = NPC States/Normal/Tavern Dice Game/Hornet Dice Active/Die C
+  var Hornet Dice: gameObject = NPC States/Normal/Tavern Dice Game/Hornet Dice Active
+  var Camlock Play: gameObject = NPC States/Normal/Tavern Dice Game/Camlock Play
+  var Mutter Loop: gameObject = NPC States/Normal/Tavern Dice Game/Mutter Loop
+}

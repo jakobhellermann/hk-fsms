@@ -22,6 +22,13 @@ fsm Dialogue {
     PlayerDataVariableTest(VariableName="BelltownCouriersMet", ExpectedValue=true, IsExpectedEvent=(none), IsNotExpectedEvent=→"NOT MET")
     GetPlayerDataBool(boolName="BelltownCouriersMetAct3", storeValue=var "Test")
     BoolTestMulti(boolVariables=[var "Is Act 3", var "Test"], boolStates=[true, false], trueEvent=→"ACT 3 MEET", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"BAY QUEST ACCEPTED", CompletedEvent=(none), Quest=Courier Bay Access Pre (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"BAY QUEST COMPLETEABLE", CompletedEvent=(none), Quest=Courier Bay Access Pt2 (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    PlayerDataBoolTrueAndFalse(trueBool="bayIntroSequenceCompleted", falseBool="BelltownCouriersOpenedBay", isTrue=→"BAY NOTIFY", isFalse=(none))
+    GetQuestState(IsAccepted=var "Accepted Bay Quest Pre", IsCompleted=(unset), Quest=Courier Bay Access Pre (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    CanBeginQuest(CannotBeginEvent=(none), CanBeginEvent=(none), StoreValue=var "Can Begin Bay Quest Pre", Quest=Courier Bay Access Pre (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    GetPlayerDataBool(boolName="BelltownCouriersBayQuestAvailableDlg", storeValue=var "Did Bay Quest Pre Convo")
+    BoolTestMulti(boolVariables=[var "Accepted Bay Quest Pre", var "Can Begin Bay Quest Pre", var "Did Bay Quest Pre Convo"], boolStates=[false, true, false], trueEvent=→"BAY QUEST AVAILABLE", falseEvent=(none), storeResult=(unset), everyFrame=false)
     CheckIfCrestEquipped(Crest=Cursed (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"CURSED", falseEvent=(none), storeValue=(unset))
     CallMethodProper(gameObject=Self, behaviour="SimpleQuestsShopOwner", methodName="IsAnyQuestInProgress", parameters=[], storeResult=var "Any In Progress", EveryFrame=false)
     BoolTest(boolVariable=var "Any In Progress", isTrue=→"IN PROGRESS", isFalse=(none), everyFrame=false)
@@ -33,9 +40,13 @@ fsm Dialogue {
     on ACT 3 MEET → Meet Act 3
     on CURSED → Cursed
     on GOURMAND → Gourmand
-    on FINISHED → Repeat
     on IN PROGRESS → In Progress
     on BROKEN → Broken
+    on BAY QUEST ACCEPTED → Bay Accepted Convo
+    on BAY QUEST COMPLETEABLE → Bay Complete Convo 1
+    on BAY NOTIFY → Bay Notify
+    on BAY QUEST AVAILABLE → Bay Quest Available
+    on FINISHED → Repeat
   }
 
   state Meet {
@@ -234,20 +245,84 @@ fsm Dialogue {
     on CONVO_END → Shop?
   }
 
+  state Bay Accepted Convo {
+    PlayerDataBoolTest(boolName="bayIntroSequenceCompleted", isTrue=→"BAY NOTIFY", isFalse=(none))
+    RunDialogue(Sheet="Bay", Key="COURIER_BAYQUEST_ACCEPTED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Bay Quest Start
+    on BAY NOTIFY → Notify When Pre Accepted
+  }
+
+  state Bay Quest Start {
+    BeginQuest(Quest=Courier Bay Access (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on FINISHED → End Talk
+  }
+
+  state Bay Complete Convo 1 {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAYQUEST_COMPLETE_1", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Bay Wish Granted
+  }
+
+  sequence state Bay Wish Granted {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    EndQuest(ConsumeCurrency=false, Quest=Courier Bay Access Pt2 (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on FINISHED → Bay Complete Convo 2
+  }
+
+  state Bay Complete Convo 2 {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAYQUEST_COMPLETE_2", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="BelltownCouriersOpenedBay", value=true)
+    CallStaticMethod(className="DeliveryQuestItem", methodName="ClearGenericQuests", parameters=[], storeResult=(unset var), everyFrame=false)
+    on CONVO_END → End Talk
+  }
+
+  state Bay Notify {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAY_DISCOVERED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="BelltownCouriersOpenedBay", value=true)
+    CallStaticMethod(className="DeliveryQuestItem", methodName="ClearGenericQuests", parameters=[], storeResult=(unset var), everyFrame=false)
+    on CONVO_END → End Talk
+  }
+
+  state Bay Quest Available {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAYQUEST_AVAILABLE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="BelltownCouriersBayQuestAvailableDlg", value=true)
+    on CONVO_END → End Talk
+  }
+
+  state Notify When Pre Accepted {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAY_DISCOVERED_ AFTER_PRE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="BelltownCouriersOpenedBay", value=true)
+    on CONVO_END → Bay Pre Wish Granted
+  }
+
+  sequence state Bay Pre Wish Granted {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    EndQuest(ConsumeCurrency=false, Quest=Courier Bay Access Pre (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on FINISHED → Notify When Pre Accepted 2
+  }
+
+  state Notify When Pre Accepted 2 {
+    RunDialogue(Sheet="Bay", Key="COURIER_BAY_DISCOVERED_ AFTER_PRE_2", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="BelltownCouriersOpenedBay", value=true)
+    on CONVO_END → End Talk
+  }
+
   var Set Respawn Marker: gameObject = RestBench
 
   var Target Count: int = 0
   var In Progress Dlg Counter: int = 0
+  var Accepted Bay Quest Pre: bool = false
   var Any In Progress: bool = false
+  var Can Begin Bay Quest Pre: bool = false
+  var Did Bay Quest Pre Convo: bool = false
+  var Did Cancel Dlg: bool = false
+  var Gourmand Accepted: bool = false
+  var Gourmand Completed: bool = false
+  var Is Act 3: bool = false
   var Is Short Animating: bool = false
   var Is Tall Animating: bool = false
   var Should Wave: bool = false
-  var Test: bool = false
   var Talked Gourmand: bool = false
-  var Gourmand Accepted: bool = false
-  var Gourmand Completed: bool = false
-  var Did Cancel Dlg: bool = false
-  var Is Act 3: bool = false
+  var Test: bool = false
   var Dlg: string = ""
   var Item Name: string = ""
   var Courier Short: gameObject = Couriers States/Here/Couriers Quest Giver/Courier Short

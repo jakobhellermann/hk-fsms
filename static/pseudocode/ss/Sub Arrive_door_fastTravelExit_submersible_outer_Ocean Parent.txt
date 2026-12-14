@@ -1,0 +1,276 @@
+# Sub Arrive
+# 10 location(s):
+#   Bay_01 / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Fort_01 / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island_Clam / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island_Pillars / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island_Tavern / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island_Test / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Island_Twins / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Mansion / Ocean Parent/submersible_outer/door_fastTravelExit
+#   Bay_Raft / Ocean Parent/submersible_outer/door_fastTravelExit
+
+fsm Sub Arrive {
+  start Init
+
+  state Teleport Arrive? {
+    CheckSceneName(sceneName="", equalEvent=(none), notEqualEvent=(none))
+    GetEntryGateName(StoreValue=var "Entry Gate")
+    GetName(gameObject=var "Self", storeName=var "Name", everyFrame=false)
+    StringCompare(stringVariable=var "Entry Gate", compareTo=var "Name", equalEvent=(none), notEqualEvent=→"FALSE", storeResult=(unset), everyFrame=false)
+    PlayerDataVariableTest(VariableName="IsTeleporting", ExpectedValue=true, IsExpectedEvent=→"TRUE", IsNotExpectedEvent=→"FALSE")
+    on FALSE → Inert
+    on TRUE → Clear Teleport
+  }
+
+  state Wait For Boss Load {
+    WaitForBossLoad(sendEvent=→"FINISHED")
+    on FINISHED → Wait For Position
+  }
+
+  state Wait For Position {
+    WaitForHeroInPosition(sendEvent=→"FINISHED", skipIfAlreadyPositioned=true)
+    on FINISHED → Treasure Island Outro?
+  }
+
+  state Init {
+    SetGameObjectSelf(variable=var "Self", gameObject=Self, everyFrame=false)
+    GetHero(storeResult=var "Hero")
+    ActivateGameObject(gameObject=var "Temp Terrain", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Wait For Boss Load
+  }
+
+  state Inert {
+    ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+  }
+
+  state Clear Teleport {
+    HeroControllerMethods(method=RelinquishControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    HeroControllerMethods(method=StopAnimationControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    HeroControllerMethods(method=AffectedByGravity, parameters=[false], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    ActivateGameObject(gameObject=var "Audio Bobbing Loop", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetPlayerDataVariable(VariableName="IsTeleporting", SetValue=false)
+    CheckSceneName(sceneName="Bay_Armada", equalEvent=→"ARMADA", notEqualEvent=(none))
+    CallMethodProper(gameObject=Ocean Parent/submersible_outer/bot_sub, behaviour="RecordDoorEntry", methodName="RecordEntry", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → Camera Position
+    on ARMADA → Pass to Armada Control
+  }
+
+  sequence state Wait For Finish {
+    WaitForFinishedEnteringScene(sendEvent=(none))
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RelinquishControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="AffectedByGravity", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    on FINISHED → Arrive
+  }
+
+  sequence state Arrive {
+    SetAnimator(target=var "Root", active=true)
+    PlayAudioEvent(audioClip=sub_travel_3_emerge (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=var "Root", stateName="Arrive", finishEvent=(none))
+    ActivateGameObject(gameObject=var "Audio Bobbing Loop", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayAudioEvent(audioClip=submarine_lid_open (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=var "Root", stateName="Open", finishEvent=(none))
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → Hero Fling Out
+  }
+
+  sequence state Set Gone {
+    SendEventByName(eventTarget=GameObject(var "Root"), sendEvent="INERT", delay=0, everyFrame=false)
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 0), duration=2)
+    NextFrameEvent(sendEvent=(none))
+    AnimatorPlay(gameObject=var "Root", stateName="Arrive", layer=0, normalizedTime=0, everyFrame=false)
+    NextFrameEvent(sendEvent=(none))
+    SetAnimator(target=var "Root", active=false)
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    on FINISHED → Wait For Finish
+  }
+
+  state Hero Fling Out {
+    TryReplenishTools(DoReplenish=true, Method=Bench, trueEvent=(none), falseEvent=(none), storeValue=(unset))
+    BoolTest(boolVariable=var "Do Not Affect Hero", isTrue=→"END", isFalse=(none), everyFrame=false)
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="AffectedByGravity", parameters=[true], storeResult=(unset var), EveryFrame=false)
+    CalculateProjectileVelocity(Target=var "Hero", TargetPosition=var "Hero Pos", FireAngle=77.5, ImpulseVelocity=var "Fling Velocity", EveryFrame=false)
+    SetVelocity2d(gameObject=var "Hero", vector=var "Fling Velocity", x=(unset), y=(unset), everyFrame=false)
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    on FINISHED → Fling Anim 1
+    on END → End - Without Hero
+  }
+
+  state End {
+    AudioStopV2(gameObject=var "Current Audio", fadeTime=0, cancelOnEarlyExit=false)
+    SetCollider(gameObject=var "Hero", active=true, resetOnExit=false)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "Hero Light Alpha", FadeDuration=0, SetAlphaOnExit=false, StoreInitialAlpha=(unset))
+    EndFreeCameraMode()
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RegainControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="IN", delay=0, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Vignette"), sendEvent="SCENE RESET", delay=0, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Root"), sendEvent="OPENED", delay=0, everyFrame=false)
+  }
+
+  state Position {
+    GetPosition2D(gameObject=Ocean Parent/submersible_outer/door_fastTravelExit/Fling Land Point, vector=var "Hero Pos", x=(unset), y=(unset), space=0, everyFrame=false)
+    GetPosition2D(gameObject=Ocean Parent/submersible_outer/door_fastTravelExit/Fling Out Point, vector=var "Fling Start Pos", x=(unset), y=(unset), space=0, everyFrame=false)
+    SetPosition2D(GameObject=var "Hero", Vector=var "Fling Start Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    ActivateGameObject(gameObject=var "Temp Terrain", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=0, FadeDuration=0, SetAlphaOnExit=true, StoreInitialAlpha=var "Hero Light Alpha")
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    on FINISHED → Set Gone
+  }
+
+  state Dash Cancel {
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="SetStartWithDashKeepFacing", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → End
+  }
+
+  state Land 2 {
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    AudioStopV2(gameObject=var "Current Audio", fadeTime=0, cancelOnEarlyExit=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControlToIdle", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="SpawnSoftLandingPrefab", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → End
+  }
+
+  state Fling Anim 1 {
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=true)
+    GetVelocity2d(gameObject=var "Hero", vector=(unset), x=(unset), y=var "Hero Vel Y", space=0, everyFrame=true)
+    FloatTestToBool(float1=var "Hero Vel Y", float2=0, tolerance=0, equalBool=(unset), lessThanBool=var "Test", greaterThanBool=(unset), everyFrame=true)
+    SetColliderV2(Target=var "Hero", SetActive=var "Test", EveryFrame=true, ResetOnExit=false)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "Hero Light Alpha", FadeDuration=0.3, SetAlphaOnExit=false, StoreInitialAlpha=(unset))
+    CheckIsCharacterGrounded(Target=var "Hero", RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="DownSpikeBounce 1", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEventV2(audioClip=hornet_forward_spin_louder (sfxstaticpatch_assets_areabay.bundle), stopOnExit=false, pitchMin=0.9, pitchMax=1.1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "Current Audio")
+    GetPlayerDataBool(boolName="hasDash", storeValue=var "Has Dash")
+    ListenForDashV2(EventTarget=Self, WasPressed=→"DASH", WasReleased=(none), IsPressed=(none), IsNotPressed=(none), DelayBeforeActive=0, IsActive=var "Has Dash")
+    GetPlayerDataBool(boolName="hasHarpoonDash", storeValue=var "Has Harpoon Dash")
+    ListenForSuperdashV3(Target=Self, WasPressed=→"HARPOON", WasReleased=(none), IsPressed=(none), IsNotPressed=(none), isPressedBool=false, ActiveBool=var "Has Harpoon Dash")
+    on FINISHED → Fling Anim Loop 2
+    on DASH → Dash Queued
+    on LAND → Land 2
+    on HARPOON → Harpoon Queued
+  }
+
+  state Fling Anim Loop 2 {
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=true)
+    SetCollider(gameObject=var "Hero", active=true, resetOnExit=false)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "Hero Light Alpha", FadeDuration=0.3, SetAlphaOnExit=false, StoreInitialAlpha=(unset))
+    CheckIsCharacterGrounded(Target=var "Hero", RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="Airborne")
+    Tk2dPlayFrame(gameObject=var "Hero", frame=9)
+    ListenForDashV2(EventTarget=Self, WasPressed=→"DASH", WasReleased=(none), IsPressed=(none), IsNotPressed=(none), DelayBeforeActive=0, IsActive=var "Has Dash")
+    GetPlayerDataBool(boolName="hasHarpoonDash", storeValue=var "Has Harpoon Dash")
+    ListenForSuperdashV3(Target=Self, WasPressed=→"HARPOON", WasReleased=(none), IsPressed=(none), IsNotPressed=(none), isPressedBool=false, ActiveBool=var "Has Harpoon Dash")
+    on DASH → Dash Cancel
+    on LAND → Land 2
+    on HARPOON → Harpoon Cancel
+  }
+
+  state Dash Queued {
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=true)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "Hero Light Alpha", FadeDuration=0.3, SetAlphaOnExit=false, StoreInitialAlpha=(unset))
+    GetVelocity2d(gameObject=var "Hero", vector=(unset), x=(unset), y=var "Hero Vel Y", space=0, everyFrame=true)
+    FloatCompare(float1=var "Hero Vel Y", float2=0, tolerance=0, equal=→"FINISHED", lessThan=→"FINISHED", greaterThan=(none), everyFrame=true)
+    Tk2dWatchAnimationEvents(gameObject=var "Hero", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Dash Cancel
+  }
+
+  state Harpoon Cancel {
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=0, functionCall=FlipSprite())
+    SendEventByName(eventTarget=GameObjectFSM(var "Hero", fsm="Harpoon Dash"), sendEvent="DO MOVE FIXED", delay=0, everyFrame=false)
+    on FINISHED → End
+  }
+
+  state Harpoon Queued {
+    SetPosition2D(GameObject=var "Vignette", Vector=var "Vignette Pos", X=0, Y=0, Space=0, EveryFrame=true)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "Hero Light Alpha", FadeDuration=0.3, SetAlphaOnExit=false, StoreInitialAlpha=(unset))
+    GetVelocity2d(gameObject=var "Hero", vector=(unset), x=(unset), y=var "Hero Vel Y", space=0, everyFrame=true)
+    FloatCompare(float1=var "Hero Vel Y", float2=0, tolerance=0, equal=→"FINISHED", lessThan=→"FINISHED", greaterThan=(none), everyFrame=true)
+    Tk2dWatchAnimationEvents(gameObject=var "Hero", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Harpoon Cancel
+  }
+
+  sequence state Pass to Armada Control {
+    WaitForFinishedEnteringScene(sendEvent=(none))
+    SendEventToRegister(eventName="ARMADA ENTRY")
+  }
+
+  state Treasure Island Outro? {
+    CheckSceneName(sceneName="Bay_Treasure_Island", equalEvent=(none), notEqualEvent=→"FALSE")
+    GetEntryGateName(StoreValue=var "Entry Gate")
+    StringCompare(stringVariable=var "Entry Gate", compareTo="bot_sub", equalEvent=→"FALSE", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    PlayerDataBoolTest(boolName="upgradedSeafarerCrest", isTrue=→"TRUE", isFalse=→"FALSE")
+    on FALSE → Teleport Arrive?
+    on TRUE → Set Waiting To Emerge
+  }
+
+  state End - Without Hero {
+    SendEventByName(eventTarget=GameObject(var "Root"), sendEvent="OPENED", delay=0, everyFrame=false)
+  }
+
+  sequence state Set Waiting To Emerge {
+    ActivateGameObject(gameObject=var "Temp Terrain", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Audio Bobbing Loop", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Do Not Affect Hero", boolValue=true, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Root"), sendEvent="INERT", delay=0, everyFrame=false)
+    AnimatorPlay(gameObject=var "Root", stateName="Arrive External", layer=0, normalizedTime=0, everyFrame=false)
+    NextFrameEvent(sendEvent=(none))
+    SetAnimator(target=var "Root", active=false)
+    on CREST GET END → Can Emerge Pause
+  }
+
+  sequence state Can Emerge Pause {
+    ActivateGameObject(gameObject=Ocean Parent/submersible_outer/Arrive External Range, activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Wait(time=5, finishEvent=(none), realTime=false)
+    CheckTrackTriggerCountV2(Target=Ocean Parent/submersible_outer/Arrive External Range, Count=0, Test=LessThanOrEqual, EveryFrame=true, SetBool=(unset), SuccessEvent=→"FINISHED", FailEvent=(none))
+    on FINISHED → Arrive External
+  }
+
+  sequence state Camera Position {
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    SetCollider(gameObject=var "Hero", active=false, resetOnExit=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="AffectedByGravity", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    CameraRepositionToHeroV2(forceDirect=false, timeOut=0, onFinish=(none))
+    CameraFreezeInPlace(freezeTargetAlso=true)
+    FindNamedChild(gameObject=var "Hero", storeResult=var "Vignette")
+    GetPosition2D(gameObject=var "Vignette", vector=var "Vignette Pos", x=(unset), y=(unset), space=0, everyFrame=false)
+    on FINISHED → Position
+  }
+
+  sequence state Arrive External {
+    SetAnimator(target=var "Root", active=true)
+    PlayAudioEvent(audioClip=sub_travel_3_emerge (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=var "Root", stateName="Arrive External", finishEvent=(none))
+    ActivateGameObject(gameObject=var "Audio Bobbing Loop", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayAudioEvent(audioClip=submarine_lid_open (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=var "Root", stateName="Open", finishEvent=(none))
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → End - Without Hero
+  }
+
+  var Hero Vel Y: float = 0
+  var Hero Light Alpha: float = 0
+  var Has Dash: bool = false
+  var Has Harpoon Dash: bool = false
+  var Test: bool = false
+  var Do Not Affect Hero: bool = false
+  var Is Anim 1: bool = false
+  var Entry Gate: string = ""
+  var Name: string = ""
+  var Bounce Anim: string = ""
+  var Fling Velocity: vector2 = (0, 0)
+  var Fling Start Pos: vector2 = (0, 0)
+  var Hero Pos: vector2 = (0, 0)
+  var Vignette Pos: vector2 = (0, 0)
+  var Hero: gameObject = <null>
+  var Self: gameObject = <null>
+  var Root: gameObject = Ocean Parent/submersible_outer
+  var Temp Terrain: gameObject = Ocean Parent/submersible_outer/door_fastTravelExit/terrain collider
+  var Current Audio: gameObject = <null>
+  var Vignette: gameObject = <null>
+  var Audio Bobbing Loop: gameObject = Ocean Parent/submersible_outer/Audio Bobbing Loop
+  var Clip: object = <null>
+}

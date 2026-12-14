@@ -1,0 +1,197 @@
+# Sub Map
+# 1 location(s):
+#   Bay_Submersible / Submersible Interior Control/Machine
+
+fsm Sub Map {
+  start Init
+
+  state Idle {
+    on INTERACT → Can Travel?
+  }
+
+  state End Interaction {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Shells?
+  }
+
+  state Open map {
+    GetPlayerDataVariable(VariableName="BaySubmersibleLocation", StoreValue=var "This Location")
+    OpenBaySubTravelMap(SpawnedMap=var "Spawned Map", ClosedEvent=→"CONTINUE", StoreLocation=var "Target Location", ThisLocation=var "This Location")
+    on CONTINUE → Armada?
+  }
+
+  state Choose Scene {
+    EnumCompare(enumVariable=var "Target Location", compareTo=var "This Location", equalEvent=→"CANCEL", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    GetBaySubTravelScene(Location=var "Target Location", StoreSceneName=var "To Scene", InvalidEvent=→"INVALID")
+    StartPreloadingScene(SceneName="Cinematic_Submarine_travel", LoadMode=LoadSceneMode(0))
+    on CANCEL → End Interaction
+    on INVALID → End Interaction
+    on FINISHED → Fade Start
+  }
+
+  state Init {
+    GetHero(storeResult=var "Hero")
+    SetGameObjectSelf(variable=var "Self", gameObject=Self, everyFrame=false)
+    CreateObject(gameObject=Bay Sub Travel Map (localpoolprefabspatch_assets_areabay.bundle), spawnPoint=var "", position=(unset), rotation=(unset), storeObject=var "Spawned Map")
+    ActivateGameObject(gameObject=var "Inspect Plink", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Ensure Unlocked
+  }
+
+  state Load Next Scene {
+    HeroControllerMethods(method=RelinquishControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    HeroControllerMethods(method=StopAnimationControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    SendEventToRegister(eventName="END FOLLOWERS INSTANT")
+    ClearHeroEffectsLite()
+    SetPlayerDataBool(boolName="IsTeleporting", value=true)
+    SetPlayerDataString(gameObject=var "GameManager", stringName="nextScene", value=var "To Scene")
+    CallMethodProper(gameObject=var "GameManager", behaviour="GameManager", methodName="SaveLevelState", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    SendMessage(gameObject=var "GameManager", delivery=SendMessage, options=0, functionCall=TimePasses())
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="MaxRegenSilkInstant", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="MaxHealth", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetHeroMaggoted(Value=false)
+    DoGameMapUpdate(silent=true, delay=0, didUpdateEvent=(none))
+    LoadSceneSingleCustom(LevelName="Cinematic_Submarine_travel")
+  }
+
+  state Fade Wait {
+    ClearHeroEffectsLite()
+    TimeLimitCheck(storedValue=var "Fade Wait Timer", aboveEvent=→"FINISHED", belowEvent=(none), EveryFrame=true)
+    on FINISHED → Check First Travel
+  }
+
+  state Ensure Unlocked {
+    SetPlayerDataBool(boolName="UnlockedBaySubmersible", value=true)
+    on FINISHED → Shells?
+  }
+
+  state Can Travel? {
+    GetPlayerDataVariable(VariableName="BaySubEnteredFromScene", StoreValue=var "Entered From Scene")
+    StringCompare(stringVariable=var "Entered From Scene", compareTo="Bay_Armada", equalEvent=→"FALSE", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    StringCompare(stringVariable=var "Entered From Scene", compareTo="Bay_Treasure_Island", equalEvent=(none), notEqualEvent=(none), storeResult=var "Is At Treasure Island", everyFrame=false)
+    GetPlayerDataBool(boolName="upgradedSeafarerCrest", storeValue=var "Upgraded Seafarer")
+    BoolTestMulti(boolVariables=[var "Is At Treasure Island", var "Upgraded Seafarer"], boolStates=[true, false], trueEvent=→"FALSE", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    on FALSE → Can't Travel Dlg
+    on FINISHED → Open map
+  }
+
+  state Can't Travel Dlg {
+    RunDialogue(Sheet="Bay", Key="SUB_NOTRAVEL_ARMADA", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Interaction
+  }
+
+  state Armada? {
+    EnumCompare(enumVariable=var "Target Location", compareTo=Armada, equalEvent=(none), notEqualEvent=→"CANCEL", storeResult=(unset), everyFrame=false)
+    PlayerDataVariableTest(VariableName="IsAnyCursed", ExpectedValue=true, IsExpectedEvent=→"CURSED", IsNotExpectedEvent=(none))
+    RunDialogue(Sheet="Bay", Key="ARMADA_TRAVEL_DLG", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Armada Prompt
+    on CURSED → Cursed Dlg
+    on CANCEL → Choose Scene
+  }
+
+  state Armada Prompt {
+    DialogueYesNo(Text="", TranslationSheet="Bay", TranslationKey="ARMADA_TRAVEL_PROMPT", UseCurrency=false, CurrencyCost=0, CurrencyType=0, YesEvent=→"TRUE", NoEvent=→"FALSE", ReturnHUDAfter=false)
+    on FALSE → Open map
+    on TRUE → Choose Scene
+  }
+
+  state Set Respawn {
+    EnumCompare(enumVariable=var "Target Location", compareTo=Armada, equalEvent=→"ARMADA", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    SetPlayerDataVariable(VariableName="BaySubmersibleLocation", SetValue=var "Target Location")
+    CallMethodProper(gameObject=var "Scene Manager", behaviour="SceneManagerCopyOutside", methodName="ApplySceneName", parameters=[var "To Scene"], storeResult=(unset var), EveryFrame=false)
+    SetDeathRespawnMarker(Target=var "Respawn Marker")
+    on ARMADA → Armada Saves
+    on FINISHED → Fade Wait Short
+  }
+
+  sequence state Armada Saves {
+    Comment(comment="Create auto-save just before Armada")
+    SetDeathRespawnMarker(Target=var "Respawn Marker")
+    SaveGameWait(createAutoSave=true, nameEnum=PRE_ARMADA)
+    NextFrameEvent(sendEvent=(none))
+    Comment(comment="Save at start of Armada")
+    SetPlayerDataVariable(VariableName="BaySubmersibleLocation", SetValue=var "Target Location")
+    SetDeathRespawnOtherScene(RespawnSceneName="Bay_Armada", RespawnMarkerName="Death Respawn Marker Sub", RespawnType=0, RespawnFacingRight=true, RespawnMapZone=UNDERSEA, RespawnExtraRestZone=None)
+    SaveGameV2(createAutoSave=false, nameEnum=NONE)
+    on FINISHED → Fade Wait Short
+  }
+
+  state Fade Start {
+    PlayAudioEvent(audioClip=sub_travel_1_start_on_map_confirm (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlay(gameObject=Submersible Interior Control, stateName="Close", layer=0, normalizedTime=0, everyFrame=false)
+    HeroControllerMethods(method=StopAnimationControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="Into Steer", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    PlayRandomAudioClipTable(Table=small_movement_cloak (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=var "Hero", SpawnPosition=(0, 0, 0))
+    ScreenFader(startColour=(0, 0, 0, 0), endColour=(0, 0, 0, 1), duration=1)
+    TimeLimitSet(timeDelay=3, storeValue=var "Fade Wait Timer")
+    TimeLimitSet(timeDelay=1.5, storeValue=var "Fade Wait Timer Short")
+    on FINISHED → Set Respawn
+  }
+
+  state Cursed Dlg {
+    RunDialogue(Sheet="Bay", Key="ARMADA_TRAVEL_DLG_CURSED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Interaction
+  }
+
+  state Shells? {
+    ActivateGameObject(gameObject=var "Hang Shells Appear Effect", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Hang Shells", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayerDataBoolTest(boolName="SubmersibleInstalledShells", isTrue=→"FINISHED", isFalse=(none))
+    ActivateGameObject(gameObject=var "Hang Shells", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CollectableItemGetData(CollectedAmount=(unset), NeededAmount=1, IsCollected=→"TRUE", NotCollected=(none), ItemName="", Sprite=var "", Item=Sub Hanging Shells (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle))
+    on TRUE → Shells Inspect Idle
+    on FINISHED → Idle
+  }
+
+  state Shells Inspect Idle {
+    ActivateGameObject(gameObject=var "Inspect Plink", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Inspect, UseChildren=false)
+    on INTERACT → Install Shells?
+  }
+
+  state Install Shells? {
+    DialogueYesNoItemV3(Prompt={Sheet="UI", Key="INSTALL_ITEM_PROMPT"}, RequiredItem=Sub Hanging Shells (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle), RequiredAmount=1, ShowCounter=false, ConsumeItem=true, WillGetItem=<null>, YesEvent=→"TRUE", NoEvent=→"FALSE", ReturnHUDAfter=false)
+    on TRUE → Install Shells
+    on FALSE → Can Travel?
+  }
+
+  sequence state Install Shells {
+    SetPlayerDataBool(boolName="SubmersibleInstalledShells", value=true)
+    ActivateGameObject(gameObject=var "Inspect Plink", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetInteractableLabel(Target=Self, Label=Travel, UseChildren=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    ActivateGameObject(gameObject=var "Hang Shells", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Hang Shells Appear Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → End Interaction
+  }
+
+  state Check First Travel {
+    PlayerDataVariableTest(VariableName="BaySubmersibleDidFirstTravel", ExpectedValue=true, IsExpectedEvent=→"FINISHED", IsNotExpectedEvent=(none))
+    SetPlayerDataBool(boolName="BaySubmersibleDidFirstTravel", value=true)
+    on FINISHED → Load Next Scene
+  }
+
+  state Fade Wait Short {
+    TimeLimitCheck(storedValue=var "Fade Wait Timer Short", aboveEvent=→"FINISHED", belowEvent=(none), EveryFrame=true)
+    on FINISHED → Fade Wait
+  }
+
+  var Respawn Marker: gameObject = <null>
+  var Scene Manager: gameObject = <null>
+
+  var Fade Wait Timer: float = 0
+  var Fade Wait Timer Short: float = 0
+  var Is At Treasure Island: bool = false
+  var Upgraded Seafarer: bool = false
+  var To Scene: string = "Room_Town_Stag_Station"
+  var Entered From Scene: string = ""
+  var Spawned Map: gameObject = <null>
+  var Hero: gameObject = <null>
+  var Self: gameObject = <null>
+  var Hang Shells: gameObject = Submersible Interior Control/hang_shells
+  var Hang Shells Appear Effect: gameObject = Submersible Interior Control/hang_shells/Memento Appear Flash
+  var Inspect Plink: gameObject = Submersible Interior Control/Machine/inspect plink
+  var Target Location: enum = BaySubTravelLocations(0)
+  var This Location: enum = BaySubTravelLocations(0)
+}

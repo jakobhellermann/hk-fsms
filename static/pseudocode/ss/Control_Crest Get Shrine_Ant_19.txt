@@ -5,6 +5,7 @@
 fsm Control {
   start Init
   on RETURNED FROM MEMORY → Set Return  // from any state
+  on RETURNING FROM MEMORY → Returning  // from any state
 
   state Idle {
     on INTERACT → Jump Up
@@ -17,22 +18,25 @@ fsm Control {
     GetPosition(gameObject=var "Crest Get Hornet", vector=(unset), x=(unset), y=var "Stab Y", z=var "Stab Z", space=0, everyFrame=false)
     FloatOperator(float1=var "Stab Y", float2=2.25, operation=Add, storeResult=var "Stab Antic Y", everyFrame=false)
     ActivateGameObject(gameObject=var "Crest Leak Loop Audio", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Break Effects")
     on FINISHED → Crest Set
   }
 
   state Crest Set {
-    EnumSwitch(enumVariable=var "Crest Type", compareTo=[CrestType(1), CrestType(2), CrestType(3), CrestType(4), CrestType(5), CrestType(6)], sendEvent=[→"REAPER", →"WANDERER", →"WARRIOR", →"WITCH", →"TOOLMASTER", →"SPINNER"], everyFrame=false)
+    EnumSwitch(enumVariable=var "Crest Type", compareTo=[CrestType(1), CrestType(2), CrestType(3), CrestType(4), CrestType(5), CrestType(6), CrestType(8)], sendEvent=[→"REAPER", →"WANDERER", →"WARRIOR", →"WITCH", →"TOOLMASTER", →"SPINNER", →"SEAFARER"], everyFrame=false)
     on REAPER → Reaper
     on WANDERER → Wanderer
     on WARRIOR → Warrior
     on WITCH → Witch
     on TOOLMASTER → Toolmaster
     on SPINNER → Spinner
+    on SEAFARER → Seafarer
   }
 
   state Inactive {
     ActivateGameObject(gameObject=var "Active After Crest Get", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     SetParent(gameObject=var "Active After Crest Get", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    DisableTreasureTrackerItemProxy(Target=Self)
     ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     SetParent(gameObject=var "Death Respawn Marker", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
   }
@@ -87,10 +91,10 @@ fsm Control {
   }
 
   state Check Unlocked {
+    BoolTest(boolVariable=var "Interrupted By Event", isTrue=→"FINISHED", isFalse=(none), everyFrame=false)
     GetIsCrestUnlocked(Crest=var "Crest Object", trueEvent=→"UNLOCKED", falseEvent=(none), storeValue=(unset))
-    ActivateGameObject(gameObject=var "Active After Crest Get", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     on UNLOCKED → Inactive
-    on FINISHED → Idle
+    on FINISHED → Deactivate After Folder
   }
 
   state Jump Up {
@@ -122,6 +126,7 @@ fsm Control {
   }
 
   state Stab Land {
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="BindClearSaltHit", parameters=[], storeResult=(unset var), EveryFrame=false)
     Tk2dPlayAnimation(gameObject=var "Crest Get Hornet", animLibName="", clipName="Stab Land")
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Average Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
     ActivateGameObject(gameObject=var "Stab Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
@@ -143,6 +148,7 @@ fsm Control {
 
   state Bind {
     AudioStopV2(gameObject=var "Audio Loop Hornet Voice", fadeTime=0, cancelOnEarlyExit=false)
+    SendEventToRegister(eventName="CREST STAB")
     PlayRandomAudioClipTable(Table=Hornet_attack_large (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
     SendEventToRegister(eventName="BOSS BIND DOWN")
     IntAdd(intVariable=var "Binds", add=-1, everyFrame=false)
@@ -155,15 +161,19 @@ fsm Control {
     Tk2dPlayAnimationWithEvents(gameObject=var "Bind Silk", clipName="Bind Silk", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     Tk2dPlayFrame(gameObject=var "Crest Get Hornet", frame=0)
     Tk2dPlayFrame(gameObject=var "Crest Figure", frame=0)
+    IntCompareToBool(integer1=var "Binds", integer2=0, equalBool=var "Final Bind", lessThanBool=(unset), greaterThanBool=(unset), everyFrame=false)
+    BoolAllTrue(boolVariables=[var "Final Bind", var "Interrupted By Event"], sendEvent=(none), storeResult=var "Do Interrupt", everyFrame=false)
+    WaitBool(boolTest=var "Do Interrupt", time=1, finishEvent=→"INTERRUPT", realTime=false)
     on FINISHED → Bind Burst
+    on INTERRUPT → Interrupted By Event
   }
 
   state Bind Burst {
     SendEventToRegister(eventName="CREST BIND BURST")
-    SendEventByName(eventTarget=GameObject(var "Crest Rune"), sendEvent="STAB FLASH", delay=0, everyFrame=false)
     ActivateGameObject(gameObject=var "Bind Flash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     ScreenFlash(flashColour=(1, 1, 1, 1))
     ActivateGameObject(gameObject=var "Big Bind Flash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Crest Rune"), sendEvent="STAB FLASH", delay=0, everyFrame=false)
     IntCompare(integer1=var "Binds", integer2=0, equal=→"SHIFT", lessThan=→"SHIFT", greaterThan=(none), everyFrame=false)
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Average Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=true, Delay=0)
     Wait(time=0.7, finishEvent=→"FINISHED", realTime=false)
@@ -181,7 +191,7 @@ fsm Control {
 
   state Final Bind Burst {
     ScreenFader(startColour=(1, 1, 1, 0), endColour=(1, 1, 1, 1), duration=0.15)
-    PlayRandomAudioClipTable(Table=Death Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayRandomAudioClipTable(Table=Death Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), SpawnPoint=Self, SpawnPosition=(0, 0, 0))
     Tk2dPlayFrame(gameObject=var "Crest Figure", frame=0)
     Wait(time=1, finishEvent=→"FINISHED", realTime=false)
     SendEventByName(eventTarget=GameObject(var "Crest Rune"), sendEvent="STAB FLASH FINAL", delay=0, everyFrame=false)
@@ -189,6 +199,7 @@ fsm Control {
     AddSilk(target=var "Hero", amount=100, playHeroEffect=false)
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Big Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
     ActivateGameObject(gameObject=var "Crest Leak Loop Audio", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroAnimationController", methodName="set_IsPlayingWindyAnim", parameters=[false], storeResult=(unset var), EveryFrame=false)
     TransitionToAudioSnapshot(snapshot=at None (audioobjects_assets_all.bundle), transitionTime=0.5)
     SendEventToRegister(eventName="CREST FINAL BURST")
     on FINISHED → Cancel Rumble
@@ -212,7 +223,7 @@ fsm Control {
 
   state Crest Change {
     UnlockCrest(Crest=var "Crest Object")
-    AutoEquipCrestV2(Crest=var "Crest Object", SkipToAppear=true)
+    AutoEquipCrestV4(Crest=var "Crest Object", SkipToAppear=true, IsTemp=false, RemoveTools=false)
     ToolsActiveStateControlV2(SetActiveState=Active, SkipAnims=false)
     Wait(time=3, finishEvent=→"FINISHED", realTime=false)
     on FINISHED → Crest Return Anim
@@ -222,16 +233,20 @@ fsm Control {
     Tk2dPlayAnimationWithEvents(gameObject=var "Crest Get Hornet", clipName="Crest Return End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     AudioPlayerOneShotSingle(audioPlayer=Audio Player Actor (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Hero", audioClip=hornet_sword_3 (herosfxstatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, delay=0.23, storePlayer=<null>)
     PlayAudioEvent(audioClip=hornet_run_start_6 (herosfxstatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=var "Hero", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
-    on FINISHED → End 2
+    on FINISHED → Crest Return End
   }
 
   state Blood Stream? {
+    BoolTest(boolVariable=var "Interrupted By Event", isTrue=→"FINISHED", isFalse=(none), everyFrame=false)
     IntCompare(integer1=var "Binds", integer2=1, equal=(none), lessThan=(none), greaterThan=→"FINISHED", everyFrame=false)
     ActivateGameObject(gameObject=var "Blood Stream", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Medium Rumble (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
     CancelCameraShake(Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Small Rumble (dataassets_assets_assets/dataassets/camerashake.bundle))
     SendEventToRegister(eventName="CREST FINAL BIND")
+    EnumCompare(enumVariable=var "Crest Type", compareTo=Seafarer, equalEvent=(none), notEqualEvent=(none), storeResult=var "Is Seafarer", everyFrame=false)
+    BoolTestMulti(boolVariables=[var "Is Seafarer", var "Crest Upgrade"], boolStates=[true, false], trueEvent=→"SEAFARER", falseEvent=(none), storeResult=(unset), everyFrame=false)
     on FINISHED → Bind
+    on SEAFARER → SF Bind Drop
   }
 
   state Set Hero Facing {
@@ -259,7 +274,7 @@ fsm Control {
   }
 
   state To Memory {
-    ToolsActiveStateControl(SetActiveState=0)
+    ToolsActiveStateControl(SetActiveState=Active)
     SetPlayerDataVariable(VariableName="isInvincible", SetValue=false)
     SetMeshRenderer(gameObject=var "Hero", active=true)
     BoolTest(boolVariable=var "Load Memory Scene", isTrue=(none), isFalse=→"CANCEL", everyFrame=false)
@@ -268,6 +283,7 @@ fsm Control {
   }
 
   state Set Return {
+    DisableTreasureTrackerItemProxy(Target=Self)
     ToolsActiveStateControlV2(SetActiveState=Disabled, SkipAnims=true)
     CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RefillAll", parameters=[], storeResult=(unset var), EveryFrame=false)
     SetDeathRespawnMarker(Target=var "Death Respawn Marker")
@@ -296,6 +312,8 @@ fsm Control {
 
   sequence state Cursed {
     Wait(time=0.3, finishEvent=(none), realTime=false)
+    BoolTest(boolVariable=var "Interrupted By Event", isTrue=→"INTERRUPT", isFalse=(none), everyFrame=false)
+    ActivateGameObject(gameObject=var "Active During Sequence", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     SetMeshRenderer(gameObject=var "Hero", active=true)
     ActivateGameObject(gameObject=var "Crest Get Hornet", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     SetPositionToObject2D(gameObject=var "Hero", targetObject=var "Crest Get Hornet", xOffset=(unset), yOffset=(unset), everyFrame=false)
@@ -307,6 +325,7 @@ fsm Control {
     Wait(time=1, finishEvent=(none), realTime=false)
     ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
     on FINISHED → Idle
+    on INTERRUPT → Interrupted By Event
   }
 
   state Stab Loop Effects {
@@ -350,13 +369,12 @@ fsm Control {
     CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RelinquishControl", parameters=[], storeResult=(unset var), EveryFrame=false)
     CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
     SetPlayerDataVariable(VariableName=var "PD Bool", SetValue=true)
+    QueueAchievement(Key=var "Achievement")
     SendEventToRegister(eventName="REFRESH ACTIVATORS")
-    on FINISHED → Crest Msg
+    on FINISHED → Fade To Black
   }
 
-  sequence state Crest Msg {
-    ScreenFader(startColour=(unset), endColour=(0, 0, 0, 1), duration=2)
-    Wait(time=2.5, finishEvent=(none), realTime=false)
+  state Crest Msg {
     ShowToolCrestUIMsg(Prefab=var "Crest UI Prefab", Crest=var "Crest Object", FinishEvent=(none))
     on FINISHED → State
   }
@@ -369,13 +387,15 @@ fsm Control {
   }
 
   state Crest Set 2 {
-    EnumSwitch(enumVariable=var "Crest Type", compareTo=[CrestType(1), CrestType(2), CrestType(3), CrestType(4), CrestType(5), CrestType(6)], sendEvent=[→"REAPER", →"WANDERER", →"WARRIOR", →"WITCH", →"TOOLMASTER", →"SPINNER"], everyFrame=false)
+    SetObjectValue(objectVariable=var "Finish Quest", objectValue=<null>, everyFrame=false)
+    EnumSwitch(enumVariable=var "Crest Type", compareTo=[CrestType(1), CrestType(2), CrestType(3), CrestType(4), CrestType(5), CrestType(6), CrestType(8)], sendEvent=[→"REAPER", →"WANDERER", →"WARRIOR", →"WITCH", →"TOOLMASTER", →"SPINNER", →"SEAFARER"], everyFrame=false)
     on REAPER → Reaper 2
     on WANDERER → Wanderer 2
     on WARRIOR → Warrior 2
     on WITCH → Witch 2
     on TOOLMASTER → Toolmaster 2
     on SPINNER → Spinner 2
+    on SEAFARER → Seafarer 2
   }
 
   state Reaper 2 {
@@ -408,11 +428,6 @@ fsm Control {
     on FINISHED → Queue Auto Save
   }
 
-  state Final Bind? {
-    SendEventToRegister(eventName="CREST FINAL BIND")
-    on FINISHED → Bind
-  }
-
   state Cancel Rumble {
     ClearHeroEffects()
     CancelCameraShake(Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Medium Rumble (dataassets_assets_assets/dataassets/camerashake.bundle))
@@ -433,17 +448,13 @@ fsm Control {
 
   state End 2 {
     SendEventToRegister(eventName="CREST GET END")
-    SetMeshRenderer(gameObject=var "Hero", active=true)
-    ActivateGameObject(gameObject=var "Crest Get Hornet", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
     EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
     SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=RegainControl())
-    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=ResetAll())
-    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=PlayIdle())
-    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=StartAnimationControl())
     SendMessage(gameObject=var "GameManager", delivery=SendMessage, options=1, functionCall=TimePasses())
     SetPlayerDataVariable(VariableName="disablePause", SetValue=false)
     SaveGameV2(createAutoSave=true, nameEnum=var "Auto Save Enum")
+    AwardQueuedAchievements(delay=0)
   }
 
   state Start Voice {
@@ -456,6 +467,146 @@ fsm Control {
     on FINISHED → Rebind Ready
   }
 
+  state Seafarer {
+    SetObjectValue(objectVariable=var "Crest Object", objectValue=Seafarer (dataassets_assets_assets/dataassets/tools/crestitems.bundle), everyFrame=false)
+    SetStringValue(stringVariable=var "Memory Scene", stringValue="Memory_Seafarer", everyFrame=false)
+    SetStringValue(stringVariable=var "PD Bool", stringValue="completedMemory_seafarer", everyFrame=false)
+    SetBoolValue(boolVariable=var "Load Memory Scene", boolValue=false, everyFrame=false)
+    BoolTest(boolVariable=var "Crest Upgrade", isTrue=→"UPGRADE", isFalse=(none), everyFrame=false)
+    on FINISHED → Check Unlocked
+    on UPGRADE → Seafarer Upgrade
+  }
+
+  state Deactivate After Folder {
+    ActivateGameObject(gameObject=var "Active After Crest Get", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Idle
+  }
+
+  sequence state Interrupted By Event {
+    SendEventByNameUpwards(Target=Self, EventName="CREST EVENT")
+    Wait(time=0.2, finishEvent=(none), realTime=false)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Big Shake Quick (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    PlayRandomAudioClipTable(Table=hornet_wound_heavy (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    ActivateGameObject(gameObject=var "Crest Rune", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Stab Gout", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Crest Leak Loop Audio", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Crest Get Hornet", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Hornet Interrupted")
+    ActivateGameObject(gameObject=var "Hornet Interrupted", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    PlayParticleEmitterChildren(gameObject=var "Stab Gout Interrupt", resetTimeIfPlaying=false, stopOnStateExit=false)
+  }
+
+  state Interrupt? {
+    BoolTest(boolVariable=var "Interrupted By Event", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    IntCompare(integer1=var "Binds", integer2=0, equal=→"INTERRUPT", lessThan=→"INTERRUPT", greaterThan=(none), everyFrame=false)
+    on INTERRUPT → Interrupted By Event
+    on FINISHED → Bind Burst
+  }
+
+  state SF Bind Drop {
+    FreezeMomentV2(FreezeMomentType=EnemyDeath, WaitForFinish=false)
+    PlayAudioEvent(audioClip=slow_motion_effect_tone_with_texture (sfxstatic_assets_battle.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=bind_for_crest_silk_spin_around_hornet_2d (sfxstatic_assets_shared.bundle), pitchMin=1.2, pitchMax=1.2, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioStopV2(gameObject=var "Audio Loop Hornet Voice", fadeTime=0, cancelOnEarlyExit=false)
+    SendEventToRegister(eventName="BOSS BIND DOWN")
+    PlayRandomAudioClipTable(Table=Hornet_attack_large (herodynamic_assets_all.bundle), AudioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    ActivateGameObject(gameObject=Crest Get Shrine/Crest Figure/seafarer_crest_get_threads, activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Active Before Crest Get", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Break Effects", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    DoCameraShakeV4(Target=Self, MaxCameraDistance=(unset), Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Big Shake Quick (dataassets_assets_assets/dataassets/camerashake.bundle), DoFreeze=false, Delay=0, CancelOnExit=false, vibrate=true)
+    Tk2dPlayAnimation(gameObject=var "Crest Figure", animLibName="", clipName="Fort Figure Fall")
+    PlayAudioEvent(audioClip=breakable_wall_death (sfxstatic_assets_shared.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetVelocity2d(gameObject=var "Hero", vector=(unset), x=(unset), y=-40, everyFrame=true)
+    SetPositionToObject2D(gameObject=var "Crest Figure", targetObject=var "Hero", xOffset=0, yOffset=-0.44, everyFrame=true)
+    CheckIsCharacterGrounded(Target=var "Hero", RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    PlayAudioEvent(audioClip=boss_final_hit (sfxstatic_assets_boss.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=var "Crest Get Hornet", spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetParent(gameObject=var "Bind Slash", parent=var "Crest Figure", resetLocalPosition=false, resetLocalRotation=false)
+    SetParent(gameObject=var "FinalHit", parent=var "Crest Figure", resetLocalPosition=false, resetLocalRotation=false)
+    SetParent(gameObject=var "Bind Silk", parent=var "Crest Figure", resetLocalPosition=false, resetLocalRotation=false)
+    SetParent(gameObject=var "Hit Flash", parent=var "Crest Figure", resetLocalPosition=false, resetLocalRotation=false)
+    ActivateGameObject(gameObject=var "Bind Slash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "FinalHit", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bind Silk", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Hit Flash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Bind Silk", clipName="Bind Silk", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SendEventToRegister(eventName="CREST FLOOR BREAK")
+    ActivateGameObject(gameObject=var "Crest Get Hornet", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Blood Stream", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Stab Gout", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on LAND → SF Bind Land
+  }
+
+  state SF Bind Land {
+    Tk2dPlayAnimation(gameObject=var "Crest Figure", animLibName="", clipName="Fort Figure Land")
+    SetPositionToObject2D(gameObject=var "Crest Figure", targetObject=var "Hero", xOffset=0, yOffset=-0.44, everyFrame=true)
+    DoCameraShakeV4(Target=Self, MaxCameraDistance=(unset), Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Enemy Kill (dataassets_assets_assets/dataassets/camerashake.bundle), DoFreeze=false, Delay=0, CancelOnExit=false, vibrate=true)
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    PlayAudioEventV2(audioClip=false_knight_land (sfxstatic_assets_enemyheavy.bundle), stopOnExit=false, pitchMin=1.1, pitchMax=1.1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SendEventToRegister(eventName="SEAFARER FIGURE SLAM")
+    on FINISHED → Final Bind Burst
+  }
+
+  state Seafarer 2 {
+    BoolTest(boolVariable=var "Crest Upgrade", isTrue=→"UPGRADE", isFalse=(none), everyFrame=false)
+    SetEnumValue(enumVariable=var "Auto Save Enum", enumValue=GAINED_SEAFARER, everyFrame=false)
+    on FINISHED → Queue Auto Save
+    on UPGRADE → Seafarer Upgrade 2
+  }
+
+  state Crest Upgrade Msg {
+    CreateObject(gameObject=UI Msg Crest Evolve (prompts_assets_all.bundle), spawnPoint=<null>, position=(unset), rotation=(unset), storeObject=var "UI Msg")
+    GetIsCrestUnlocked(Crest=Hunter_v3 (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=(none), falseEvent=(none), storeValue=var "Chooser")  // disabled
+    ConvertBoolToString(boolVariable=var "Chooser", stringVariable=var "Prompt Item", falseString="Hunter Combo 1", trueString="Hunter Combo 2", everyFrame=false)  // disabled
+    SetFsmString(gameObject=var "UI Msg", fsmName="Msg Control", variableName="Item", setValue="Seafarer Upgrade", everyFrame=false)
+    on GET ITEM MSG END → Reload Scene
+  }
+
+  sequence state Fade To Black {
+    ScreenFader(startColour=(unset), endColour=(0, 0, 0, 1), duration=2)
+    Wait(time=2.5, finishEvent=(none), realTime=false)
+    BoolTest(boolVariable=var "Crest Upgrade", isTrue=→"UPGRADE", isFalse=(none), everyFrame=false)
+    on UPGRADE → Crest Upgrade Msg
+    on FINISHED → Crest Msg
+  }
+
+  state Seafarer Upgrade {
+    SetObjectValue(objectVariable=var "Crest Object", objectValue=Seafarer_v2 (dataassets_assets_assets/dataassets/tools/crestitems.bundle), everyFrame=false)
+    SetStringValue(stringVariable=var "PD Bool", stringValue="upgradedSeafarerCrest", everyFrame=false)
+    SetStringValue(stringVariable=var "Achievement", stringValue="BAY_DEFEAT_BLUEBLOOD", everyFrame=false)
+    SetEndingCompleted(EndingType=SeaOfSorrow)
+    on FINISHED → Check Unlocked
+  }
+
+  sequence state Seafarer Upgrade 2 {
+    SetObjectValue(objectVariable=var "Finish Quest", objectValue=Bay Final Treasure Final (dataassets_assets_assets/dataassets/questsystem/quests.bundle), everyFrame=false)
+    SetEnumValue(enumVariable=var "Auto Save Enum", enumValue=UPGRADED_SEAFARER, everyFrame=false)
+    GetPlayerDataVariable(VariableName="bayPirateBossDefeated_posX", StoreValue=var "Return X Pos")
+    SetPosition2D(GameObject=Self, Vector=(unset), X=var "Return X Pos", Y=(unset), Space=0, EveryFrame=false)
+    SetPosition2D(GameObject=var "Hero", Vector=(unset), X=var "Return X Pos", Y=(unset), Space=0, EveryFrame=false)
+    CameraRepositionToHeroV2(forceDirect=false, timeOut=0, onFinish=(none))
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → Queue Auto Save
+  }
+
+  state Crest Return End {
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    ActivateGameObject(gameObject=var "Crest Get Hornet", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=ResetAll())
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=PlayIdle())
+    SendMessage(gameObject=var "Hero", delivery=SendMessage, options=1, functionCall=StartAnimationControl())
+    on FINISHED → Finish Quest?
+  }
+
+  state Finish Quest? {
+    ObjectCompare(objectVariable=var "Finish Quest", compareTo=<null>, equalEvent=→"FINISHED", notEqualEvent=(none), storeResult=(unset), everyFrame=false)
+    EndQuestV2(ConsumeCurrency=false, ShowPrompt=true, Quest=var "Finish Quest")
+    on FINISHED → End 2
+  }
+
+  state Returning {
+    DisableTreasureTrackerItemProxy(Target=Self)
+  }
+
   var Scene Atmos Snapshot: object = at Layer 2 (audioobjects_assets_all.bundle)
   var Crest Type: enum = CrestType(3)
 
@@ -464,10 +615,19 @@ fsm Control {
   var Stab Antic Y: float = 0
   var Hero Z: float = 0
   var Stab Z: float = 0
+  var Return X Pos: float = 0
   var Binds: int = 3
   var Load Memory Scene: bool = false
+  var Interrupted By Event: bool = false
+  var Final Bind: bool = false
+  var Do Interrupt: bool = false
+  var Crest Upgrade: bool = false
+  var Is Seafarer: bool = false
+  var Chooser: bool = false
   var Memory Scene: string = ""
   var PD Bool: string = ""
+  var Prompt Item: string = ""
+  var Achievement: string = ""
   var Crest Rune: gameObject = Crest Get Shrine/Crest Rune
   var Crest Get Hornet: gameObject = Crest Get Shrine/Crest Get Hornet
   var Stab Effect: gameObject = Crest Get Shrine/Crest Get Hornet/Stab Effect
@@ -491,6 +651,11 @@ fsm Control {
   var Death Respawn Marker: gameObject = Crest Get Shrine/Death Respawn Marker
   var Active During Sequence: gameObject = Crest Get Shrine/Active During Sequence
   var Audio Loop Hornet Voice: gameObject = Crest Get Shrine/Audio Loop Hornet Voice
+  var Hornet Interrupted: gameObject = <null>
+  var Stab Gout Interrupt: gameObject = Crest Get Shrine/Stab Gout Interrupt
+  var Break Effects: gameObject = <null>
+  var UI Msg: gameObject = <null>
   var Crest Object: object = <null>
+  var Finish Quest: object = <null>
   var Auto Save Enum: enum = AutoSaveName(0)
 }

@@ -1,0 +1,169 @@
+# dig_teleport
+# 1 location(s):
+#   fsmtemplates_assets_areagreymoor.bundle (FsmTemplate)
+
+fsm dig_teleport {
+  start Init
+
+  state Init {
+    SetVelocity2d(gameObject=Self, vector=(unset), x=0, y=(unset), everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Pt DigEmerge")
+    FindNamedChild(gameObject=Self, storeResult=var "Pt DigTravel")
+    FindNamedChild(gameObject=Self, storeResult=var "Audio Loop Dig")
+    BoolTest(boolVariable=var "Go Home", isTrue=→"HOME", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Just Dig Out", isTrue=→"DIG OUT", isFalse=(none), everyFrame=false)
+    on FINISHED → Get Teleplane
+    on HOME → Set Home
+    on DIG OUT → Dig Out 1
+  }
+
+  state Dig In {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Dig In", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=farmer_centipede_burrow (sfxstatic_assets_areagreymoor.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetRecoilBlocked(Target=Self, IsUpBlocked=true, IsDownBlocked=true, IsLeftBlocked=true, IsRightBlocked=true)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    on FINISHED → Dig In 2
+  }
+
+  state Get Teleplane {
+    FindClosest(gameObject=var "Hero", withTag="Teleplane", ignoreOwner=true, mustBeVisible=false, storeObject=var "Teleplane", storeDistance=(unset), everyFrame=false)
+    GetColliderRange(gameObject=var "Teleplane", minX=var "X Min", maxX=var "X Max", minY=var "Y Min", maxY=var "Y Max", everyFrame=false)
+    GetPosition(gameObject=var "Hero", vector=var "Hero Pos", x=(unset), y=(unset), z=(unset), space=0, everyFrame=false)
+    GetPosition(gameObject=Self, vector=var "Self Pos", x=var "Self X", y=(unset), z=(unset), space=0, everyFrame=false)
+    SetIntValue(intVariable=var "Attempts", intValue=0, everyFrame=false)
+    SetFloatValue(floatVariable=var "Tele Y", floatValue=var "Y Min", everyFrame=false)
+    on FINISHED → Choose DigPoint
+  }
+
+  state Choose DigPoint {
+    RandomFloat(min=var "X Min", max=var "X Max", storeResult=var "Tele X")
+    SetVector3XYZ(vector3Variable=var "Teleport Point", vector3Value=(unset), x=var "Tele X", y=var "Tele Y", z=(unset), everyFrame=false)
+    DistanceBetweenPoints(distanceResult=var "Distance From Hero", point1=var "Teleport Point", point2=var "Hero Pos", ignoreX=false, ignoreY=true, ignoreZ=true, everyFrame=false)
+    DistanceBetweenPoints(distanceResult=var "Distance From Self", point1=var "Teleport Point", point2=var "Self Pos", ignoreX=false, ignoreY=true, ignoreZ=true, everyFrame=false)
+    FloatInRange(floatVariable=var "Distance From Hero", lowerValue=2.5, upperValue=12, boolVariable=var "Hero Distance Check", trueEvent=(none), falseEvent=(none), everyFrame=false)
+    FloatInRange(floatVariable=var "Distance From Self", lowerValue=4, upperValue=9999, boolVariable=var "Self Distance Check", trueEvent=(none), falseEvent=(none), everyFrame=false)
+    BoolAllTrue(boolVariables=[var "Hero Distance Check", var "Self Distance Check"], sendEvent=→"DIG", storeResult=(unset), everyFrame=false)
+    SendEvent(eventTarget=Self, sendEvent=→"RETRY", delay=0, everyFrame=false)
+    on DIG → Dig In
+    on RETRY → Retry
+  }
+
+  state Retry {
+    IntAdd(intVariable=var "Attempts", add=1, everyFrame=false)
+    IntCompare(integer1=var "Attempts", integer2=50, equal=(none), lessThan=(none), greaterThan=→"CANCEL", everyFrame=false)
+    on FINISHED → Choose DigPoint
+    on CANCEL → Cancel Dig
+  }
+
+  state Dig In 2 {
+    PlayParticleEmitter(gameObject=var "Pt DigEmerge", emit=0, resetIfPlaying=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → DigMove Pause
+  }
+
+  state Cancel Dig {
+    SetIntValue(intVariable=var "Ct Dig", intValue=0, everyFrame=false)
+    SetIntValue(intVariable=var "Ms Dig", intValue=1, everyFrame=false)
+    on FINISHED → Finish
+  }
+
+  state Finish {
+    FinishFSM()
+    StopParticleEmitter(gameObject=var "Pt DigEmerge")
+  }
+
+  state DigPos {
+    FloatAdd(floatVariable=var "Tele Y", add=0.5, everyFrame=false, perSecond=false)  // disabled
+    SetPosition(gameObject=Self, vector=(unset), x=var "Tele X", y=var "Tele Y", z=(unset), space=0, everyFrame=false, lateUpdate=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    RayCast2dV2(fromGameObject=Self, fromPosition=(unset), direction=(0, -1), space=1, distance=100, minDepth=(unset), maxDepth=(unset), hitEvent=(none), noHitEvent=(none), storeDidHit=(unset), storeHitObject=var "", storeHitPoint=var "Ground Point", storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=0, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    GetVector2XY(vector2Variable=var "Ground Point", storeX=(unset), storeY=var "Ground Y", everyFrame=false)
+    GetPosition(gameObject=var "Pt DigEmerge", vector=(unset), x=(unset), y=var "Ground Distance", z=(unset), space=1, everyFrame=false)
+    FloatMultiply(floatVariable=var "Ground Distance", multiplyBy=-1, everyFrame=false)
+    FloatAdd(floatVariable=var "Ground Y", add=var "Ground Distance", everyFrame=false, perSecond=false)
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=var "Ground Y", z=(unset), space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → DigOut Antic
+  }
+
+  state DigMove Pause {
+    Wait(time=0.25, finishEvent=(none), realTime=false)  // disabled
+    StopParticleEmitter(gameObject=var "Pt DigEmerge")
+    SetMeshRenderer(gameObject=Self, active=false)
+    AudioPlaySimple(gameObject=var "Audio Loop Dig", volume=1, oneShotClip=<null>)
+    on FINISHED → Dig To
+  }
+
+  state DigOut Antic {
+    PlayParticleEmitter(gameObject=var "Pt DigEmerge", emit=0, resetIfPlaying=false)
+    Wait(time=0.25, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Dig Out 1
+  }
+
+  state Dig Out 1 {
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Dig Out", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=farmer_centipede_emerge (sfxstatic_assets_areagreymoor.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioStop(gameObject=var "Audio Loop Dig", fadeTime=0)
+    on FINISHED → Dig Out 2
+  }
+
+  state Dig Out 2 {
+    SetRecoilBlocked(Target=Self, IsUpBlocked=false, IsDownBlocked=false, IsLeftBlocked=false, IsRightBlocked=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Finish
+  }
+
+  state Dig To {
+    GetPosition(gameObject=Self, vector=(unset), x=var "Self X", y=(unset), z=(unset), space=0, everyFrame=false)
+    FloatOperator(float1=var "Tele X", float2=var "Self X", operation=Subtract, storeResult=var "Travel Speed", everyFrame=false)
+    SetFloatSign(floatValue=var "Travel Speed", setPositive=true, everyFrame=false)
+    FloatDivide(floatVariable=var "Travel Speed", divideBy=25, everyFrame=false)
+    PlayParticleEmitterInState(gameObject=var "Pt DigTravel")
+    AnimateXPositionTo(GameObject=Self, ToValue=var "Tele X", localSpace=false, time=var "Travel Speed", speed=(unset), delay=(unset), easeType=21, reverse=false, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → DigPos
+  }
+
+  state Set Home {
+    GetVector2XY(vector2Variable=var "Start Pos", storeX=var "Start X", storeY=var "Start Y", everyFrame=false)
+    SetFloatValue(floatVariable=var "Tele X", floatValue=var "Start X", everyFrame=false)
+    SetFloatValue(floatVariable=var "Tele Y", floatValue=var "Start Y", everyFrame=false)
+    on FINISHED → Dig In
+  }
+
+  var Go Home: bool = false
+  var Just Dig Out: bool = false
+  var Start Pos: vector2 = (0, 0)
+
+  var Distance From Hero: float = 0
+  var Distance From Self: float = 0
+  var Self X: float = 0
+  var Tele X: float = 0
+  var Tele Y: float = 0
+  var X Max: float = 0
+  var X Min: float = 0
+  var Y Max: float = 0
+  var Y Min: float = 0
+  var Ground Y: float = 0
+  var Ground Distance: float = 0
+  var Travel Speed: float = 0
+  var Start X: float = 0
+  var Start Y: float = 0
+  var Attempts: int = 0
+  var Ct Dig: int = 0
+  var Ms Dig: int = 0
+  var Hero Distance Check: bool = false
+  var In Unalert Range: bool = false
+  var Self Distance Check: bool = false
+  var Ground Point: vector2 = (0, 0)
+  var Hero Pos: vector3 = (0, 0, 0)
+  var Self Pos: vector3 = (0, 0, 0)
+  var Teleport Point: vector3 = (0, 0, 0)
+  var Pt DigEmerge: gameObject = <null>
+  var Pt DigTravel: gameObject = <null>
+  var Teleplane: gameObject = <null>
+  var Audio Loop Dig: gameObject = <null>
+  var Unalert Range R: object = <null>
+}

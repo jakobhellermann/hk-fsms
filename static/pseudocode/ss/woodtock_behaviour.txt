@@ -1,0 +1,253 @@
+# woodtock_behaviour
+# 1 location(s):
+#   fsmtemplatespatch_assets_areabay.bundle (FsmTemplate)
+
+fsm woodtock_behaviour {
+  start Init
+  on EXTRACT → Extract Start  // from any state
+
+  state Init {
+    GetHero(storeResult=var "Hero")
+    FindChild(gameObject=Self, childName="Peck Particles", storeResult=var "Peck Particles")
+    FindChild(gameObject=Self, childName="Peck Effect Spawn", storeResult=var "Peck Effect Spawn")
+    FindNamedChild(gameObject=Self, storeResult=var "Attack Collider")
+    FindNamedChild(gameObject=Self, storeResult=var "Attack Range")
+    FindNamedChild(gameObject=Self, storeResult=var "Audio Loop Crawl")
+    FindNamedChild(gameObject=Self, storeResult=var "Audio Loop Voice")
+    FindNamedChild(gameObject=Self, storeResult=var "Audio Loop Voice Idle")
+    FindNamedChild(gameObject=Self, storeResult=var "Extract Corpse")
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Pos X", y=(unset), space=0, everyFrame=false)
+    CallMethodProper(gameObject=Self, behaviour="ConstrainPosition", methodName="SetXMin", parameters=[var "Pos X"], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=Self, behaviour="ConstrainPosition", methodName="SetXMax", parameters=[var "Pos X"], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=Self, behaviour="ConstrainPosition", methodName="StartConstrainX", parameters=[], storeResult=(unset var), EveryFrame=false)
+    ActivateGameObject(gameObject=var "Attack Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    RandomiseAudioPosition(gameObject=var "Audio Loop Voice Idle", timeMin=0, timeMax=17)
+    on FINISHED → Idle
+  }
+
+  state Idle {
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Idle", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    WaitRandom(timeMin=0.5, timeMax=1.5, finishEvent=→"FINISHED", realTime=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.7, None=(none), ActiveInner=→"PRAY", ActiveOuter=→"CRAWL", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Attack Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=true)
+    SetAudioVolume(gameObject=var "Audio Loop Voice Idle", volume=1, everyFrame=false)
+    on FINISHED → Change State
+    on CRAWL → Crawl
+    on FREEZE IN PLACE → Was Hit
+    on ATTACK → Attack Antic
+  }
+
+  state Change State {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=→"PECK", ActiveOuter=→"CRAWL", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=false, StoreState=None, EveryFrame=false)
+    SendRandomEvent(events=[→"CRAWL", →"PECK", →"FINISHED"], weights=[0.3, 0.5, 0.2], delay=0)
+    on CRAWL → Crawl Antic
+    on PECK → Set Peck Count
+    on FINISHED → Idle
+  }
+
+  state Crawl {
+    WallClingerSetMovementState(Target=Self, MovementState=Active)
+    on FINISHED → Crawl Wait Random
+  }
+
+  state Set Peck Count {
+    RandomInt(min=var "Min Pecks", max=var "Max Pecks", storeResult=var "Pecks Left", inclusiveMax=true, noRepeat=true)
+    on FINISHED → Peck
+  }
+
+  state Peck {
+    IntCompare(integer1=var "Pecks Left", integer2=0, equal=→"CANCEL", lessThan=→"CANCEL", greaterThan=(none), everyFrame=false)
+    IntAddV2(intVariable=var "Pecks Left", add=-1, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Peck", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Attack Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=true)
+    on FINISHED → Peck Effect
+    on CANCEL → Idle
+    on FREEZE IN PLACE → Was Hit
+    on ATTACK → Attack Antic
+  }
+
+  state Peck Effect {
+    PlayParticleEmitter(gameObject=var "Peck Particles", emit=var "Peck Particle Amount", resetIfPlaying=false)
+    ActivateGameObject(gameObject=var "Peck Effect Spawn", activate=true, recursive=false, resetOnExit=false, everyFrame=false)  // disabled
+    SpawnObjectFromGlobalPool(gameObject=Thunk Effect R (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Peck Effect Spawn", position=(unset), rotation=(unset), storeObject=var "Spawned Peck Effect")
+    SetScaleTemp(Target=var "Spawned Peck Effect", Vector=var "Peck Effect Scale", X=0, Y=0, Z=0, Space=0)
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayRandomAudioClipTableV3(Table=var "Peck Clip Table", AudioPlayerPrefab=Audio Player Actor VeryShortRange@AudioSource (audioobjects_assets_all.bundle), SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    on FINISHED → Peck
+  }
+
+  state Crawl Antic {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Crawl Antic", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Crawl
+  }
+
+  state Crawl End {
+    WallClingerSetMovementState(Target=Self, MovementState=Inactive)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Crawl End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Idle
+  }
+
+  state Crawl Wait Random {
+    WaitRandom(timeMin=0.3, timeMax=0.7, finishEvent=→"FINISHED", realTime=false)
+    AudioPlayInState(gameObject=var "Audio Loop Crawl", volume=(unset))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Attack Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=true)
+    on FINISHED → Crawl End
+    on FREEZE IN PLACE → Was Hit
+    on ATTACK → Attack Antic
+  }
+
+  state Was Hit {
+    WallClingerSetMovementState(Target=Self, MovementState=Inactive)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Hit React", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Run Away
+  }
+
+  state Run Away {
+    WallClingerGetOptions(Target=Self, MoveSpeed=var "Initial Move Speed", ClimbUpAnim=var "Initial Up Anim", ClimbDownAnim=var "Initial Down Anim")
+    WallClingerSetOptions(Target=Self, MoveSpeed=var "Fast Move Speed", ClimbUpAnim="Crawl Up Fast", ClimbDownAnim="Crawl Down Fast")
+    CheckTargetDirection(gameObject=Self, target=var "Hero", aboveEvent=→"ABOVE", belowEvent=→"BELOW", rightEvent=(none), leftEvent=(none), aboveBool=(unset), belowBool=(unset), rightBool=(unset), leftBool=(unset), selfOffsetX=0, selfOffsetY=0, reverseIfNegativeScale=false, everyFrame=false)
+    on ABOVE → Run Down
+    on BELOW → Run Up
+  }
+
+  state Run End {
+    WallClingerSetMovementState(Target=Self, MovementState=Inactive)
+    WallClingerSetOptions(Target=Self, MoveSpeed=var "Initial Move Speed", ClimbUpAnim=var "Initial Up Anim", ClimbDownAnim=var "Initial Down Anim")
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Crawl End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Idle
+  }
+
+  state Run Down {
+    WallClingerSetMovementState(Target=Self, MovementState=MovingDown)
+    on FINISHED → Run Time
+  }
+
+  state Run Time {
+    WaitRandom(timeMin=2, timeMax=3, finishEvent=→"FINISHED", realTime=false)
+    AudioPlayInState(gameObject=var "Audio Loop Crawl", volume=(unset))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Attack Range", storeResult=false, sendEvent="ATTACK", outOfRangeEvent="", everyFrame=true)
+    on FINISHED → Run End
+    on FREEZE IN PLACE → Was Hit
+    on ATTACK → Attack Antic
+  }
+
+  state Run Up {
+    WallClingerSetMovementState(Target=Self, MovementState=MovingUp)
+    on FINISHED → Run Time
+  }
+
+  state Attack Antic {
+    WallClingerSetMovementState(Target=Self, MovementState=Inactive)
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=0, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Attack Antic", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=stalking_tokk_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Attack
+  }
+
+  state Attack {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Attack")
+    Wait(time=0.73, finishEvent=→"FINISHED", realTime=false)
+    ActivateGameObject(gameObject=var "Attack Collider", activate=true, recursive=false, resetOnExit=true, everyFrame=false)
+    PlayAudioEvent(audioClip=stalking_tokk_attack (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Attack End
+    on MULTI HIT CONNECT → Multihit Sustain
+  }
+
+  state Attack End {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Attack End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SendEventByName(eventTarget=GameObject(var "Attack Range"), sendEvent="COOLDOWN", delay=0, everyFrame=false)
+    on FINISHED → Voice Restart
+  }
+
+  state Multihit Sustain {
+    Wait(time=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Attack End
+  }
+
+  state Do Extract {
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=true)
+    AnimateRigidBody2DPositionToV2(GameObject=var "Hero", ToValue=(unset), ToX=var "Hero X", ToY=var "Hero Y", time=0.2, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=(none), realTime=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stab", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stomp", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on EXTRACT FINISH → Extract Kill
+    on HERO DAMAGED → Unextract
+  }
+
+  state Extract Kill {
+    EnemyDeathEffectsRegular+SimulateDeath(target=Self)
+    ActivateGameObject(gameObject=var "Extract Corpse", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetParent(gameObject=var "Extract Corpse", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetDead())
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+  }
+
+  state Extract Start {
+    AudioPlayRandomVoiceFromTableV2(gameObject=Self, audioClipTable=var "z Extract Audio Table", pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Extract")
+    SetDamageHero(Target=Self, Enabled=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=FlashingBluebloodExtract())
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetIsLifebloodHealing(false))
+    GetPosition2d(gameObject=var "Hero", vector_2d=(unset), x=var "Hero X", y=var "Hero Y", space=0, everyFrame=false)
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Self X", y=(unset), space=0, everyFrame=false)
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=0.003, space=0, everyFrame=false, lateUpdate=false)
+    GetScale(gameObject=var "Hero", vector=(unset), xScale=var "Hero X Scale", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
+    FloatTestToBool(float1=var "Hero X Scale", float2=0, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Hero Is R", everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Hero Is R", floatVariable=var "Hero Offset", falseValue=-3, trueValue=3, everyFrame=false)
+    FloatOperator(float1=var "Self X", float2=var "Hero Offset", operation=Add, storeResult=var "Hero X", everyFrame=false)
+    FloatAdd(floatVariable=var "Hero Y", add=1, everyFrame=false, perSecond=false)
+    on FINISHED → Do Extract
+  }
+
+  state Unextract {
+    SetDamageHero(Target=Self, Enabled=true)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetIsLifebloodHealing(true))
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelFlash())
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    on FINISHED → Crawl Antic
+  }
+
+  state Voice Restart {
+    RandomiseAudioPosition(gameObject=var "Audio Loop Voice Idle", timeMin=0, timeMax=17)
+    AudioPlaySimple(gameObject=var "Audio Loop Voice Idle", volume=0, oneShotClip=<null>)
+    FadeAudio(gameObject=var "Audio Loop Voice Idle", startVolume=0, endVolume=1, time=0.5)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Idle
+  }
+
+  var Fast Move Speed: float = 0
+  var Max Pecks: int = 0
+  var Min Pecks: int = 0
+  var Peck Particle Amount: int = 0
+  var Peck Effect Scale: vector3 = (0, 0, 0)
+  var Peck Clip Table: object = rosary_rock_hit (sfxdynamicpatch_assets_areabayshared.bundle)
+  var z Extract Audio Table: object = stalking_tokk_death (sfxdynamicpatch_assets_areabay.bundle)
+
+  var Initial Move Speed: float = 0
+  var Pos X: float = 0
+  var Hero Offset: float = 0
+  var Hero X: float = 0
+  var Hero X Scale: float = 0
+  var Hero Y: float = 0
+  var Self X: float = 0
+  var Pecks Left: int = 0
+  var Hero Is R: bool = false
+  var Initial Down Anim: string = ""
+  var Initial Up Anim: string = ""
+  var Hero: gameObject = <null>
+  var Peck Effect Spawn: gameObject = <null>
+  var Peck Particles: gameObject = <null>
+  var Spawned Peck Effect: gameObject = <null>
+  var Audio Loop Crawl: gameObject = <null>
+  var Attack Collider: gameObject = <null>
+  var Attack Range: gameObject = <null>
+  var Collider Idle: gameObject = <null>
+  var Collider Stab: gameObject = <null>
+  var Collider Stomp: gameObject = <null>
+  var Extract Corpse: gameObject = <null>
+  var Audio Loop Voice: gameObject = <null>
+  var Audio Loop Voice Idle: gameObject = <null>
+}

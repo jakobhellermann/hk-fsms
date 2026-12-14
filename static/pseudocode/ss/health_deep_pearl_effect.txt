@@ -1,0 +1,244 @@
+# health_deep_pearl_effect
+# 1 location(s):
+#   fsmtemplatespatch_assets_shared.bundle (FsmTemplate)
+
+fsm health_deep_pearl_effect {
+  start Init
+  on WAIT FOR HUD → Wait For HUD  // from any state
+  on MAX HP UP FINISHED → Wait For HUD  // from any state
+
+  state Init {
+    SetMeshRenderer(gameObject=Self, active=false)
+    SetBoolValue(boolVariable=var "Was Visible", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Was Health Active", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Last HP Appeared", boolValue=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Recharge Burst")
+    ActivateGameObject(gameObject=var "Recharge Burst", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Shield")
+    ActivateGameObject(gameObject=var "Shield", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Recharge Hit")
+    ActivateGameObject(gameObject=var "Recharge Hit", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Bubble Break")
+    ActivateGameObject(gameObject=var "Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Pre Bubble Break")
+    ActivateGameObject(gameObject=var "Pre Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Wait For HUD
+  }
+
+  state Inert {
+    SetMeshRenderer(gameObject=Self, active=false)
+    ActivateGameObject(gameObject=var "Shield", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Pre Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Pre Bubble Break", activate=var "Recharged Via Hit", recursive=false, resetOnExit=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Recharged Via Hit", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Is Up", boolValue=false, everyFrame=false)
+    EnableFsmSelf(SetEnabled=false)
+    on TOOL EQUIPS CHANGED → Equipped?
+    on HERO HEALTH CHANGE → Equipped?
+    on HERO HEALED → Equipped?
+    on HEALTH UPDATE → Equipped?
+  }
+
+  state Equipped? {
+    CheckIfToolEquipped(Tool=Deep Pearl (dataassets_assets_assets/dataassets/tools/toolitems.bundle), RequiredAmountLeft=(unset), trueEvent=→"TRUE", falseEvent=→"FALSE", storeValue=(unset))
+    on FALSE → Inert
+    on TRUE → Is Last Health?
+  }
+
+  sequence state Glow {
+    SetMeshRenderer(gameObject=Self, active=false)
+    WaitRandom(timeMin=1.5, timeMax=2, finishEvent=(none), realTime=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Deep Pearl Health Glow", AnimationCompleteEvent=(none))
+    SetMeshRenderer(gameObject=Self, active=false)
+    on TOOL EQUIPS CHANGED → Equipped? 2
+    on HERO HEALTH CHANGE → Equipped? 2
+    on HERO HEALED → Healed
+    on DEEP PEARL EXPENDED → Burst
+    on FINISHED → Glow
+  }
+
+  sequence state Wait For HUD {
+    GetParent(gameObject=Self, storeResult=var "Parent")
+    NextFrameEvent(sendEvent=(none))
+    HasComponent(gameObject=var "Parent", component="BlueHealth", removeOnExit=false, trueEvent=→"HEALTH ACTIVE", falseEvent=(none), store=(unset), everyFrame=false)
+    EnableFsmSelf(SetEnabled=false)
+    on HEALTH ACTIVE → Equipped?
+  }
+
+  sequence state Burst {
+    SetBoolValue(boolVariable=var "Recharged Via Hit", boolValue=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Pre Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bubble Break", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Shield", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetStaticVariable(variableName="IsAnyDeepPearlEffectUp", setValue=false, sceneTransitionsLimit=0)
+    SetBoolValue(boolVariable=var "Is Up", boolValue=false, everyFrame=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Deep Pearl Health Burst", AnimationCompleteEvent=(none))
+    SetMeshRenderer(gameObject=Self, active=false)
+    on DEEP PEARL RECHARGE HIT → Recharging Hit
+    on TOOL EQUIPS CHANGED → Equipped?
+    on DEEP PEARL RECHARGED → Reappear
+    on HERO HEALTH CHANGE → Health Changed Wait
+    on HERO HEALED → Healed
+    on FINISHED → Burst Idle
+  }
+
+  state Is Last Health? {
+    GetPlayerDataVariable(VariableName="healthBlue", StoreValue=var "Current Health")
+    IntCompare(integer1=var "Current Health", integer2=0, equal=(none), lessThan=(none), greaterThan=→"BLUE", everyFrame=false)
+    BoolTest(boolVariable=var "Is Blue", isTrue=→"FALSE", isFalse=(none), everyFrame=false)
+    SetIntValue(intVariable=var "Health Number", intValue=0, everyFrame=false)
+    GetFsmInt(gameObject=var "Parent", fsmName="health_display", variableName="Health Number", storeValue=var "Health Number", everyFrame=false)
+    GetPlayerDataVariable(VariableName="health", StoreValue=var "Current Health")
+    IntCompare(integer1=var "Current Health", integer2=var "Health Number", equal=→"TRUE", lessThan=→"FALSE", greaterThan=→"FALSE", everyFrame=false)
+    on FALSE → Inert
+    on TRUE → Is Active?
+    on BLUE → Is Last Blue Health?
+  }
+
+  state Is Last Blue Health? {
+    SetIntValue(intVariable=var "Health Number", intValue=0, everyFrame=false)
+    HasComponent(gameObject=var "Parent", component="BlueHealth", removeOnExit=false, trueEvent=(none), falseEvent=→"FALSE", store=(unset), everyFrame=false)
+    GetFsmInt(gameObject=var "Parent", fsmName="blue_health_display", variableName="Health Number", storeValue=var "Health Number", everyFrame=false)
+    IntAdd(intVariable=var "Health Number", add=1, everyFrame=false)
+    IntCompare(integer1=var "Current Health", integer2=var "Health Number", equal=→"TRUE", lessThan=→"FALSE", greaterThan=→"FALSE", everyFrame=false)
+    on FALSE → Inert
+    on TRUE → Is Active?
+  }
+
+  state Is Active? {
+    GetStaticVariable(variableName="IsAnyDeepPearlEffectUp", storeValue=var "Is Up")
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="IsDeepPearlActive", parameters=[], storeResult=var "Test", EveryFrame=false)
+    BoolTestMulti(boolVariables=[var "Is Up", var "Test"], boolStates=[true, true], trueEvent=→"ALREADY UP", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    BoolTest(boolVariable=var "Test", isTrue=→"TRUE", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Recharged Via Hit", isTrue=→"RECHARGE", isFalse=→"BURST", everyFrame=false)
+    on BURST → Burst Idle
+    on RECHARGE → Recharging Idle
+    on TRUE → Reappear
+    on ALREADY UP → Already Up
+  }
+
+  sequence state Recharging Hit {
+    SetBoolValue(boolVariable=var "Recharged Via Hit", boolValue=true, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="get_DeepPearlRechargeHitsLeft", parameters=[], storeResult=var "Hits Left", EveryFrame=false)
+    IntSwitchToString(Value=var "Hits Left", From=[6, 5, 4, 3, 2, 1, 0], To=["Deep Pearl Shield Grow 1", "Deep Pearl Shield Grow 1", "Deep Pearl Shield Grow 2", "Deep Pearl Shield Grow 2", "Deep Pearl Shield Grow 3", "Deep Pearl Shield Grow 3", "Deep Pearl Shield Grow 3"], StoreValue=var "Anim", EveryFrame=false)
+    ActivateGameObject(gameObject=var "Shield", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Shield", clipName=var "Anim", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    ActivateGameObject(gameObject=var "Recharge Hit", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Recharge Hit", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Deep Pearl Health Recharge", AnimationCompleteEvent=(none))
+    SetMeshRenderer(gameObject=Self, active=false)
+    on TOOL EQUIPS CHANGED → Equipped? 2
+    on HERO HEALTH CHANGE → Health Changed Wait
+    on HERO HEALED → Healed
+    on DEEP PEARL RECHARGED → Reappear
+    on DEEP PEARL RECHARGE HIT → Recharging Hit
+  }
+
+  state Health Changed Wait {
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Is Last Health?
+    on DEEP PEARL EXPENDED → Burst
+    on TOOL EQUIPS CHANGED → Equipped? 2
+  }
+
+  sequence state Reappear {
+    BoolTest(boolVariable=var "Is Up", isTrue=→"FINISHED", isFalse=(none), everyFrame=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    ActivateGameObject(gameObject=var "Shield", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Is Up", boolValue=true, everyFrame=false)
+    SetStaticVariable(variableName="IsAnyDeepPearlEffectUp", setValue=true, sceneTransitionsLimit=0)
+    ConvertBoolToString(boolVariable=var "Recharged Via Hit", stringVariable=var "Anim", falseString="Deep Pearl Health Shield Appear", trueString="Deep Pearl Shield Grow Final", everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Shield", clipName=var "Anim", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    ActivateGameObject(gameObject=var "Recharge Burst", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Recharge Burst", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Deep Pearl Health Reappear", AnimationCompleteEvent=(none))
+    on FINISHED → Glow
+    on TOOL EQUIPS CHANGED → Equipped?
+    on HERO HEALTH CHANGE → Health Changed Wait
+    on HERO HEALED → Healed
+  }
+
+  state Equipped? 2 {
+    CheckIfToolEquipped(Tool=Deep Pearl (dataassets_assets_assets/dataassets/tools/toolitems.bundle), RequiredAmountLeft=(unset), trueEvent=→"TRUE", falseEvent=→"FALSE", storeValue=(unset))
+    on FALSE → Disappear
+    on TRUE → Health Changed Wait
+  }
+
+  sequence state Disappear {
+    SetStaticVariable(variableName="IsAnyDeepPearlEffectUp", setValue=false, sceneTransitionsLimit=0)
+    SetBoolValue(boolVariable=var "Is Up", boolValue=false, everyFrame=false)
+    SetMeshRenderer(gameObject=Self, active=true)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Shield", clipName="Deep Pearl Health Shield Disappear", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Deep Pearl Health Disappear", AnimationCompleteEvent=(none))
+    SetMeshRenderer(gameObject=Self, active=false)
+    on FINISHED → Inert
+    on TOOL EQUIPS CHANGED → Equipped? 2
+  }
+
+  state Recharging Idle {
+    SetMeshRenderer(gameObject=Self, active=false)
+    ActivateGameObject(gameObject=var "Shield", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Pre Bubble Break", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Bubble Break", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Recharged Via Hit", boolValue=false, everyFrame=false)
+    on TOOL EQUIPS CHANGED → Equipped? 2
+    on HERO HEALTH CHANGE → Health Changed Wait
+    on HERO HEALED → Healed
+    on DEEP PEARL RECHARGED → Reappear
+    on DEEP PEARL RECHARGE HIT → Recharging Hit
+  }
+
+  state Burst Idle {
+    SetMeshRenderer(gameObject=Self, active=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="get_DeepPearlRechargeHitsLeft", parameters=[], storeResult=var "Hits Left", EveryFrame=false)
+    IntSwitchToString(Value=var "Hits Left", From=[6, 5, 4, 3, 2, 1, 0], To=["Deep Pearl Shield Grow 1", "Deep Pearl Shield Grow 1", "Deep Pearl Shield Grow 2", "Deep Pearl Shield Grow 2", "Deep Pearl Shield Grow 3", "Deep Pearl Shield Grow 3", "Deep Pearl Shield Grow 3"], StoreValue=var "Anim", EveryFrame=false)
+    IntCompareToBool(integer1=var "Hits Left", integer2=7, equalBool=var "Test", lessThanBool=(unset), greaterThanBool=(unset), everyFrame=false)
+    BoolFlip(boolVariable=var "Test")
+    ActivateGameObject(gameObject=var "Shield", activate=var "Test", recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Shield", clipName=var "Anim", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    on TOOL EQUIPS CHANGED → Equipped? 2
+    on HERO HEALTH CHANGE → Health Changed Wait
+    on HERO HEALED → Healed
+    on DEEP PEARL RECHARGED → Reappear
+    on DEEP PEARL RECHARGE HIT → Recharging Hit
+  }
+
+  state Already Up {
+    GameObjectIsActive(Target=var "Shield", ActiveSpace=1, trueEvent=→"FINISHED", falseEvent=(none), storeValue=(unset))
+    ActivateGameObject(gameObject=var "Shield", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Shield", clipName="Deep Pearl Health Shield Appear", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    Tk2dPlayFrame(gameObject=var "Shield", frame=0)
+    on FINISHED → Glow
+  }
+
+  state Healed {
+    SetBoolValue(boolVariable=var "Recharged Via Hit", boolValue=false, everyFrame=false)
+    on FINISHED → Health Changed Wait
+  }
+
+  var Health Number: int = 0
+  var Is Blue: bool = false
+
+  var Angle: float = 0
+  var Current Health: int = 0
+  var Hits Left: int = 0
+  var Was Visible: bool = false
+  var Was Health Active: bool = false
+  var Last HP Appeared: bool = false
+  var Test: bool = false
+  var Is Up: bool = false
+  var Recharged Via Hit: bool = false
+  var Anim: string = ""
+  var Parent: gameObject = <null>
+  var Recharge Burst: gameObject = <null>
+  var Shield: gameObject = <null>
+  var Recharge Hit: gameObject = <null>
+  var Bubble Break: gameObject = <null>
+  var Pre Bubble Break: gameObject = <null>
+}

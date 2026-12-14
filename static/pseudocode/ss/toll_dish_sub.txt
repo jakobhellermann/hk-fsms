@@ -1,0 +1,92 @@
+# toll_dish_sub
+# 1 location(s):
+#   fsmtemplates_assets_shared.bundle (FsmTemplate)
+
+fsm toll_dish_sub {
+  start Get Text
+
+  sequence state Before Sequence Pause {
+    BoolTest(boolVariable=var "Hornet Stays Reaching", isTrue=→"KEEP REACH", isFalse=(none), everyFrame=false)
+    SetPosition(gameObject=var "Dish", vector=var "Dish Start Position", x=(unset), y=(unset), z=(unset), space=1, everyFrame=false, lateUpdate=false)
+    Wait(time=0.2, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimationWait(Target=var "Hero", ClipName="Collect Stand 3", AnimationCompleteEvent=(none))
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → End
+    on KEEP REACH → Keep Reach
+  }
+
+  state Taking Currency {
+    RespondToCurrencyCounterEvents(CurrencyType=var "Currency Type", StateEvent=Stopped, Response=→"FINISHED")  // disabled
+    IntOperator(integer1=var "Tick Count", integer2=1, operation=Add, storeResult=var "Tick Count", everyFrame=false)
+    IntCompare(integer1=var "Tick Count", integer2=5, equal=(none), lessThan=(none), greaterThan=→"FINISHED", everyFrame=false)
+    SetPosition(gameObject=var "Dish", vector=var "Dish Start Position", x=(unset), y=(unset), z=(unset), space=1, everyFrame=false, lateUpdate=false)
+    Translate(gameObject=var "Dish", vector=(unset), x=(unset), y=-0.05, z=(unset), space=1, perSecond=false, everyFrame=false, lateUpdate=false, fixedUpdate=false)
+    iTweenMoveTo(gameObject=var "Dish", id="", transformPosition=var "", vectorPosition=var "Dish Start Position", time=0.07, delay=0, speed=(unset), space=1, easeType=21, loopType=0, orientToPath=false, lookAtObject=var "", lookAtVector=(unset), lookTime=(unset), axis=none, moveToPath=false, lookAhead=(unset), transforms=[], vectors=[], reverse=false, startEvent=(none), finishEvent=→"TICK", realTime=false, stopOnExit=true, loopDontFinish=false)
+    on TICK → Wait Frame
+    on FINISHED → Before Sequence Pause
+  }
+
+  state Wait For Currency Counter {
+    GetPosition(gameObject=var "Dish", vector=var "Dish Start Position", x=(unset), y=(unset), z=(unset), space=1, everyFrame=false)
+    TakeCurrency(CurrencyType=var "Currency Type", Amount=var "Cost")
+    CurrencyCounterMethod(CurrencyType=var "Currency Type", Method=Hide, Amount=0)
+    RespondToCurrencyCounterEvents(CurrencyType=var "Currency Type", StateEvent=StartTake, Response=→"FINISHED")  // disabled
+    SetIntValue(intVariable=var "Tick Count", intValue=0, everyFrame=false)
+    Wait(time=0.2, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Taking Currency
+  }
+
+  sequence state Start Sequence {
+    CurrencyCounterMethod(CurrencyType=var "Currency Type", Method=Show, Amount=0)
+    EnableBehaviour(gameObject=var "Dish", behaviour="ShineAnimSequence", component=<null>, enable=false, resetOnExit=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    Tk2dPlayAnimationWait(Target=var "Hero", ClipName="Collect Stand 1", AnimationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=toll_booth_insert_coins (sfxstatic_assets_areacog.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayVibrationV3(vibrationDataAsset=toll_booth_insert_coins (vibrationstatic_assets_vibrationdataasset.bundle), motors=None, loopTime=(unset), loopAuto=false, tag="", stopOnStateExit=false)
+    on FINISHED → Wait For Currency Counter
+  }
+
+  state Confirm {
+    GetCostFromReference(Reference=var "Cost Reference", StoreValue=var "Cost")
+    DialogueYesNoV3(Text=var "Prompt Text Override", TranslationSheet="", TranslationKey="", UseCurrency=true, CurrencyCost=var "Cost", CurrencyType=var "Currency Type", ConsumeCurrency=false, WillGetItem=<null>, YesEvent=→"YES", NoEvent=→"NO", ReturnHUDAfter=false)
+    AddEventRegister(target=Self, eventName="HERO DAMAGED")
+    on YES → Start Sequence
+    on NO → Cancel
+    on HERO DAMAGED → Cancel
+  }
+
+  state Cancel {
+    SendEvent(eventTarget=HostFSM, sendEvent=→"CANCEL", delay=0, everyFrame=false)
+  }
+
+  state End {
+    FinishFSM()
+  }
+
+  state Wait Frame {
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Taking Currency
+  }
+
+  state Get Text {
+    StringCompare(stringVariable=var "Prompt Text Override", compareTo="", equalEvent=(none), notEqualEvent=→"FINISHED", storeResult=(unset), everyFrame=false)
+    GetLocalisedString(Cell={Sheet="Fast Travel", Key="PAY_TOLL_MSG"}, StoreString=var "Prompt Text Override")
+    on FINISHED → Confirm
+  }
+
+  sequence state Keep Reach {
+    SetPosition(gameObject=var "Dish", vector=var "Dish Start Position", x=(unset), y=(unset), z=(unset), space=1, everyFrame=false, lateUpdate=false)
+    Wait(time=0.2, finishEvent=(none), realTime=false)
+    on FINISHED → End
+  }
+
+  var Hornet Stays Reaching: bool = false
+  var Prompt Text Override: string = ""
+  var Dish: gameObject = <null>
+  var Cost Reference: object = <null>
+
+  var Cost: int = 100
+  var Tick Count: int = 0
+  var Dish Start Position: vector3 = (0, 0, 0)
+  var Currency Type: enum = CurrencyType(0)
+}

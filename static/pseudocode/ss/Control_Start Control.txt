@@ -1,0 +1,85 @@
+# Control
+# 1 location(s):
+#   Bay_Ship_06 / Battle Scene/Start Control
+
+fsm Control {
+  start Init
+
+  sequence state Init {
+    GetParent(gameObject=Self, storeResult=var "Battle Scene")
+    FindNamedChild(gameObject=var "Battle Scene", storeResult=var "CamLocks")
+    FindNamedChild(gameObject=var "Battle Scene", storeResult=var "Audio Player Crowd")
+    FindNamedChild(gameObject=var "Battle Scene", storeResult=var "Gates")
+    FindAlertRange(target=var "Battle Scene", storeResult=var "Can Start Range", childName="Can Start Range")
+    WaitForFinishedEnteringScene(sendEvent=(none))
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Check Complete
+  }
+
+  state Idle {
+    Trigger2dEvent(gameObject=Self, trigger=0, collideTag="", sendEvent=→"ENTER", storeCollider=var "")
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1, MaxReactDelay=1, None=(none), ActiveInner=→"NOISE START", ActiveOuter=(none), IgnoreNeedolinRange=true, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on ENTER → React
+    on DID TAUNT → Range Check
+    on NOISE START → Range Check
+  }
+
+  sequence state React {
+    TransitionToAudioSnapshot(snapshot=Silent (audioobjects_assets_all.bundle), transitionTime=0.5)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    ActivateGameObject(gameObject=var "CamLocks", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Gates"), sendEvent="BG CLOSE", delay=0, everyFrame=false)
+    Wait(time=var "React Pause", finishEvent=(none), realTime=false)
+    SendEventToRegister(eventName="MESSHALL REACT")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Player Crowd", audioClipTable=Pirate_Crowd_Messhall_Alert (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)  // disabled
+    Wait(time=2, finishEvent=(none), realTime=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Player Crowd", audioClipTable=Pirate_Crowd_Cheer (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)  // disabled
+    SendEventToRegister(eventName="MESSHALL ROAR")
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → Start Battle
+  }
+
+  state Start Battle {
+    SetRandomAudioClipFromTable(Table=Pirate_Crowd_Loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Audio Player Crowd", AutoPlay=true, delay=0)
+    SendMessage(gameObject=var "Battle Scene", delivery=SendMessage, options=0, functionCall=StartBattle())
+  }
+
+  state Range Check {
+    CheckAlertRange(alertRange=var "Can Start Range", storeResult=(unset), InRangeEvent=→"START", InRangeDelay=0, OutOfRangeEvent=→"FINISHED", OutOfRangeDelay=0, everyFrame=false)
+    on FINISHED → Idle
+    on START → Set No Pause
+  }
+
+  state Set No Pause {
+    SetFloatValue(floatVariable=var "React Pause", floatValue=0, everyFrame=false)
+    on FINISHED → React
+  }
+
+  state Check Complete {
+    GetPersistentBool(target=Battle Scene, storeValue=var "Is Complete")
+    BoolTest(boolVariable=var "Is Complete", isTrue=→"CANCEL", isFalse=(none), everyFrame=false)
+    on CANCEL → Inert
+    on FINISHED → Crowd Murmur
+  }
+
+  state Inert {
+  }
+
+  state Can Start Pause {
+    WaitForFinishedEnteringScene(sendEvent=→"FINISHED")
+    on FINISHED → Idle
+  }
+
+  state Crowd Murmur {
+    SetRandomAudioClipFromTable(Table=Pirate_Crowd_Loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Audio Player Crowd", AutoPlay=true, delay=0)  // disabled
+    on FINISHED → Can Start Pause
+  }
+
+  var React Pause: float = 0.5
+  var Is Complete: bool = false
+  var Battle Scene: gameObject = <null>
+  var CamLocks: gameObject = <null>
+  var Gates: gameObject = <null>
+  var Audio Player Crowd: gameObject = <null>
+  var Can Start Range: object = <null>
+}

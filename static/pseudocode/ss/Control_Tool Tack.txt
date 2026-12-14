@@ -27,13 +27,15 @@ fsm Control {
     ActivateGameObject(gameObject=var "Break Effects", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     SetTag(gameObject=var "Tack Delayer", tag="Untagged")
     SetCollider(gameObject=Self, active=true, resetOnExit=false)
-    on FINISHED → Poison?
+    on FINISHED → Wind Force?
   }
 
   state Fly {
     GetSpeed2d(gameObject=Self, storeResult=var "Speed", everyFrame=true)
     FloatCompare(float1=var "Speed", float2=0, tolerance=1, equal=→"SETTLE", lessThan=(none), greaterThan=(none), everyFrame=true)
     DecelerateXY(gameObject=Self, decelerationX=0.99, decelerationY=(unset), brakeOnExit=false)
+    AddForce2dConditional(addForceBool=var "Do Wind Force", gameObject=Self, forceMode=0, atPosition=(unset), vector=var "Wind Force", x=(unset), y=(unset), vector3=(unset), everyFrame=true)
+    WaitBool(boolTest=var "Do Wind Force", time=1, finishEvent=→"SETTLE", realTime=false)
     on SETTLE → Settle
     on LIMITED → Break
   }
@@ -41,20 +43,21 @@ fsm Control {
   state Settle {
     Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Tack Settle", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     DecelerateXY(gameObject=Self, decelerationX=0.95, decelerationY=(unset), brakeOnExit=false)
+    AddForce2dConditional(addForceBool=var "Do Wind Force", gameObject=Self, forceMode=0, atPosition=(unset), vector=var "Wind Force", x=(unset), y=(unset), vector3=(unset), everyFrame=true)
     on FINISHED → Ready Anim
     on LIMITED → End Attack Antic
   }
 
   state Ready {
-    BoolTest(boolVariable=var "Ants Picked Up", isTrue=→"ANTS", isFalse=(none), everyFrame=true)  // disabled
     Trigger2dEventLayer(trigger=OnTriggerStay2D, collideTag="", collideLayer=Enemies(11), sendEvent=→"HIT ENEMY", storeCollider=var "Enemy")
     Trigger2dEventLayer(trigger=OnTriggerEnter2D, collideTag="", collideLayer=Attack(17), sendEvent=→"TINK", storeCollider=var "Tinker")
-    FloatAdd(floatVariable=var "Life Timer", add=-1, everyFrame=true, perSecond=true)  // disabled
-    FloatCompare(float1=var "Life Timer", float2=0, tolerance=0, equal=→"END", lessThan=→"END", greaterThan=(none), everyFrame=true)  // disabled
     BoolTest(boolVariable=var "Was Limited", isTrue=→"LIMITED", isFalse=(none), everyFrame=false)
     FloatAdd(floatVariable=var "Tack Shuffle Cooldown", add=-1, everyFrame=true, perSecond=true)
     FloatClamp(floatVariable=var "Tack Shuffle Cooldown", minValue=0, maxValue=10, everyFrame=true)
     Trigger2dEventLayer(trigger=OnTriggerEnter2D, collideTag="", collideLayer=Hero Box(20), sendEvent=→"HERO TOUCH", storeCollider=var "Collider")
+    AddForce2dConditional(addForceBool=var "Do Wind Force", gameObject=Self, forceMode=0, atPosition=(unset), vector=var "Wind Force", x=(unset), y=(unset), vector3=(unset), everyFrame=true)
+    RandomFloat(min=0.9, max=1.4, storeResult=var "Wind Pause")
+    WaitBool(boolTest=var "Do Wind Force", time=1, finishEvent=→"WIND WOBBLE", realTime=false)
     on HIT ENEMY → Pre Damage Pause
     on TINK → Tink Sfx
     on END → End Attack Antic
@@ -63,6 +66,7 @@ fsm Control {
     on LIMITED → End Attack Antic
     on HERO TOUCH → Hero Touch
     on TACK DEALT DAMAGE → Dmg Pause
+    on WIND WOBBLE → Wobble
   }
 
   state Pause Frame {
@@ -263,6 +267,21 @@ fsm Control {
     on TACK DEALT DAMAGE → Dmg Pause
   }
 
+  state Wind Force? {
+    SetBoolValue(boolVariable=var "Do Wind Force", boolValue=false, everyFrame=false)
+    CheckSceneName(sceneName="Bay_Armada", equalEvent=(none), notEqualEvent=→"FINISHED")
+    SetBoolValue(boolVariable=var "Do Wind Force", boolValue=true, everyFrame=false)
+    SetVector2Value(vector2Variable=var "Wind Force", vector2Value=(-15, 0), everyFrame=false)
+    on FINISHED → Poison?
+  }
+
+  state Wobble {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Tack Shake")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    PlayRandomAudioClipTable(Table=tool_tack_hit (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    on FINISHED → Ready
+  }
+
   var Pos Z: float = 0
   var Scale: float = 0
   var Speed: float = 0
@@ -270,15 +289,13 @@ fsm Control {
   var Speed Y: float = 0
   var Life Timer: float = 0
   var Angle: float = 0
-  var Enemy Recoil Speed: float = 0
-  var Enemy Velocity X: float = 0
-  var Cut Speed Max: float = 10
-  var Cut Speed Min: float = -10
-  var Enemy Hold X: float = 0
   var Tack Shuffle Cooldown: float = 0
+  var Wind Pause: float = 0
   var Hits: int = 0
   var Ants Picked Up: bool = false
   var Was Limited: bool = false
+  var Do Wind Force: bool = false
+  var Wind Force: vector2 = (0, 0)
   var Poison Colour: color = (0.9647059, 0.83137256, 0.99215686, 1)
   var Break Effects: gameObject = Tool Tack/Break Effects
   var Enemy: gameObject = <null>

@@ -18,6 +18,7 @@ fsm Control {
     FindNamedChild(gameObject=var "Ring Parent", storeResult=var "Connect Effect")
     FindNamedChild(gameObject=var "Ring Parent", storeResult=var "Harpoon Connect L")
     FindNamedChild(gameObject=var "Ring Parent", storeResult=var "Hornet Grab Point")
+    FindNamedChild(gameObject=Self, storeResult=var "Pt Impact")
     ActivateGameObject(gameObject=var "Harpoon Connect L", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     ActivateGameObject(gameObject=var "Hornet Grab Point", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     on FINISHED → Check Type
@@ -25,13 +26,16 @@ fsm Control {
 
   state Idle {
     SetCircleCollider(gameObject=Self, active=var "Collider Start Enabled")
-    ReceivedDamage(Target=Self, collideTag="", sendEvent=→"STRIKE", sendEventHeavy=(none), sendEventSpikes=(none), sendEventLava=(none), sendEventLightning=(none), storeGameObject=var "", ignoreAcid=false, ignoreLava=false, ignoreWater=false, ignoreHunterWeapon=false, ignoreTraps=true, ignoreNail=false, ignoreSpikes=false, storeDamageDealt=(unset), storeDirection=(unset), storeMagnitudeMultiplier=(unset), firstHitOnly=false)
+    SetTag(gameObject=Self, tag="Harpoon Ring")  // disabled
+    ReceivedDamage(Target=Self, collideTag="", sendEvent=→"STRIKE", sendEventHeavy=(none), sendEventSpikes=(none), sendEventLava=(none), sendEventLightning=(none), storeGameObject=var "", ignoreAcid=false, ignoreLava=false, ignoreWater=false, ignoreHunterWeapon=false, ignoreTraps=true, ignoreNail=false, ignoreSpikes=false, allowLinecasterLure=false, storeDamageDealt=(unset), storeDirection=(unset), storeMagnitudeMultiplier=(unset), firstHitOnly=false)
     Trigger2dEvent(gameObject=Self, trigger=0, collideTag="Nail Attack", sendEvent=→"STRIKE", storeCollider=var "")  // disabled
     on CONNECT L → Connect L
     on CONNECT R → Connect R
     on STRIKE → Snow Effect?
     on IMPACT → Snow Effect? 2
     on GRAB → Quick Grab
+    on ENEMY CONNECT L → Enemy Connect L
+    on ENEMY CONNECT R → Enemy Connect R
   }
 
   state Connect L {
@@ -47,6 +51,8 @@ fsm Control {
   }
 
   state Connect {
+    SetTag(gameObject=Self, tag="Untagged")  // disabled
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
     PlayRandomAudioClipTable(Table=var "Connect Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
     SendEventByNameUpwards(Target=Self, EventName="CONNECT")
     SendMessageV2(gameObject=Self, delivery=SendMessageUpwards, options=1, functionCall=HeroNeedleConnect(), everyFrame=false)
@@ -64,16 +70,20 @@ fsm Control {
     on EJECT → Eject
     on HERO DAMAGED → Eject
     on TURN → Turn
+    on ENEMY CONNECT L → Hero Eject L
+    on ENEMY CONNECT R → Hero Eject R
   }
 
   state Drop {
     Tk2dPlayAnimation(gameObject=var "Ring", animLibName="", clipName="Drop")
     PlayRandomAudioClipTable(Table=var "Shake Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
     on FINISHED → Cooldown
   }
 
   state Cooldown {
     SendMessageV2(gameObject=Self, delivery=SendMessageUpwards, options=1, functionCall=HeroOffRing(), everyFrame=false)
+    SetTag(gameObject=Self, tag="Harpoon Ring")  // disabled
     SetCircleCollider(gameObject=Self, active=false)
     SetBoolValue(boolVariable=var "Collider Start Enabled", boolValue=true, everyFrame=false)
     Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
@@ -88,18 +98,20 @@ fsm Control {
     Tk2dPlayAnimation(gameObject=var "Ring", animLibName="", clipName="Eject")
     ActivateGameObject(gameObject=var "Harpoon Connect L", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     PlayRandomAudioClipTable(Table=var "Shake Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
     on FINISHED → Cooldown
   }
 
   state Strike {
     SetBoolValue(boolVariable=var "Collider Start Enabled", boolValue=true, everyFrame=false)
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
     FaceObjectV2(objectA=var "Ring Parent", objectB=var "Hero", spriteFacesRight=true, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
     Tk2dPlayAnimation(gameObject=var "Ring", animLibName="", clipName="Hit")
     Tk2dPlayFrame(gameObject=var "Ring", frame=0)
     ActivateGameObject(gameObject=var "Hit Effect", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     ActivateGameObject(gameObject=var "Hit Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Small Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
-    Wait(time=0.2, finishEvent=→"FINISHED", realTime=false)
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
     PlayAudioEvent(audioClip=var "Strike Audio", pitchMin=1.25, pitchMax=1.3, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     PlayRandomAudioClipTable(Table=var "Shake Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
     SendMessageV2(gameObject=Self, delivery=SendMessageUpwards, options=1, functionCall=DamageHit(var "Hit Direction"), everyFrame=false)
@@ -109,6 +121,7 @@ fsm Control {
   state Impact {
     Tk2dPlayAnimation(gameObject=var "Ring", animLibName="", clipName="Eject")
     PlayRandomAudioClipTable(Table=var "Shake Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
     on FINISHED → Idle
   }
 
@@ -152,6 +165,7 @@ fsm Control {
 
   state Quick Grab {
     PlayRandomAudioClipTable(Table=var "Connect Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    SetTag(gameObject=Self, tag="Untagged")  // disabled
     SendMessageV2(gameObject=Self, delivery=SendMessageUpwards, options=1, functionCall=HeroNeedleConnect(), everyFrame=false)
     ActivateGameObject(gameObject=var "Connect Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     SendEventByNameUpwards(Target=Self, EventName="CONNECT")
@@ -177,6 +191,38 @@ fsm Control {
     on FINISHED → Idle
   }
 
+  state Enemy Connect L {
+    SetScale(gameObject=var "Ring Parent", vector=(unset), x=1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    on FINISHED → Enemy Connect
+  }
+
+  state Enemy Connect {
+    PlayRandomAudioClipTable(Table=var "Connect Audio Table", AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayParticleEmitter(gameObject=var "Pt Impact", emit=0, resetIfPlaying=false)
+    SetTag(gameObject=Self, tag="Harpoon Ring")  // disabled
+    SendEventByNameUpwards(Target=Self, EventName="CONNECT")
+    SendMessageV2(gameObject=Self, delivery=SendMessageUpwards, options=1, functionCall=HeroNeedleConnect(), everyFrame=false)
+    ActivateGameObject(gameObject=var "Connect Effect", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=var "Ring", animLibName="", clipName="Connect")
+    on FINISHED → Idle
+  }
+
+  state Enemy Connect R {
+    SetScale(gameObject=var "Ring Parent", vector=(unset), x=1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    on FINISHED → Enemy Connect
+  }
+
+  state Hero Eject L {
+    SendEventByName(eventTarget=GameObject(var "Hero"), sendEvent="FORCE DISCONNECT", delay=0, everyFrame=false)
+    on FINISHED → Enemy Connect L
+  }
+
+  state Hero Eject R {
+    SendEventByName(eventTarget=GameObject(var "Hero"), sendEvent="FORCE DISCONNECT", delay=0, everyFrame=false)
+    on FINISHED → Enemy Connect R
+  }
+
+  var Wind Direction: int = 0
   var Rail Slider: bool = false
   var Grab Notify: gameObject = Fields Harpoon Ring Pole (7)
   var Detach Notify: gameObject = <null>
@@ -196,6 +242,7 @@ fsm Control {
   var Hornet Grab Point: gameObject = <null>
   var Hit Effect: gameObject = <null>
   var Hit Effect Snowy: gameObject = <null>
+  var Pt Impact: gameObject = <null>
   var Connect Audio Table: object = <null>
   var Shake Audio Table: object = <null>
 }

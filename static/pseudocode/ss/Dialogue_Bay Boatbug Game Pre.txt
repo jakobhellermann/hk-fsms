@@ -1,0 +1,199 @@
+# Dialogue
+# 1 location(s):
+#   Bay_01 / Bay Boatbug Game Pre
+
+fsm Dialogue {
+  start Init
+  on START ENTRY → Door Entry  // from any state
+
+  state Init {
+    on FINISHED → Idle
+  }
+
+  state Idle {
+    on INTERACT → State?
+  }
+
+  state Offer {
+    SetPlayerDataBool(boolName="BoatbugOfferedGame", value=true)
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FIRST", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Play Game?
+  }
+
+  state State? {
+    PlayerDataBoolTest(boolName="BoatbugOfferedGame", isTrue=(none), isFalse=→"MEET")
+    PlayerDataBoolTest(boolName="BoatbugPostEndConvo", isTrue=(none), isFalse=→"POST END")
+    PlayerDataBoolTest(boolName="BoatbugGaveGameReward", isTrue=→"REPEAT REWARD", isFalse=→"REPEAT")
+    on MEET → Offer
+    on REPEAT → Repeat
+    on REPEAT REWARD → Repeat Reward
+    on POST END → Post End
+  }
+
+  sequence state End Dialogue {
+    SetPlayerDataInt(intName="BoatbugGameScore", value=0)
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    RemoveHeroInputBlocker(Blocker=Self)
+    on FINISHED → Idle
+  }
+
+  state Repeat {
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_REPEAT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Play Game?
+  }
+
+  state Repeat Reward {
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_REPEAT_POST", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Play Game?
+  }
+
+  state Play Game? {
+    DialogueYesNo(Text="", TranslationSheet="Bay", TranslationKey="BOATBUG_GAME_PRE_PROMPT", UseCurrency=false, CurrencyCost=0, CurrencyType=0, YesEvent=→"TRUE", NoEvent=→"FALSE", ReturnHUDAfter=false)
+    on FALSE → Decline
+    on TRUE → Start Preload
+  }
+
+  state Decline {
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_DECLINE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Accept {
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_ACCEPT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Fade Down
+  }
+
+  state Start Preload {
+    StartPreloadingScene(SceneName="Bay_Open_Sea", LoadMode=LoadSceneMode(1))
+    on FINISHED → Accept
+  }
+
+  state Load Next Scene {
+    BeginSceneTransition(sceneName="Bay_Open_Sea", entryGateName="door_startGame", entryDelay=0, visualization=Default, preventCameraFadeOut=true)
+  }
+
+  state Door Entry {
+    AddHeroInputBlocker(Blocker=Self)
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[true], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    ScreenFaderAlpha(EndAlpha=1, Duration=0)
+    CallMethodProper(gameObject=Self, behaviour="Tk2dTalkAnimNPC", methodName="set_IsInConversation", parameters=[true], storeResult=(unset var), EveryFrame=false)
+    on FINISH ENTRY → Take Control
+  }
+
+  state Take Control {
+    ScreenFaderAlpha(EndAlpha=1, Duration=0)
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="OUT INSTANT", delay=0, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RelinquishControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[true], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    on FINISHED → Fade Up
+  }
+
+  state Special Reward Dlg {
+    GetCostFromReference(Reference=Bay Boatbug Game Reward Large (dataassets_assets_assets/dataassets/costs.bundle), StoreValue=var "Geo Reward")
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FINISH_SPECIAL", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Give Reward
+  }
+
+  state Fade Up {
+    ScreenFaderAlpha(EndAlpha=0, Duration=1)
+    Wait(time=1.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Regain Control 2
+  }
+
+  state Reward Score? {
+    GetPlayerDataInt(intName="BoatbugGameScore", storeValue=var "Score")
+    PlayerDataBoolTest(boolName="BoatbugGaveGameReward", isTrue=→"FALSE", isFalse=(none))
+    IntCompare(integer1=var "Score", integer2=50, equal=→"TRUE", lessThan=→"FALSE", greaterThan=→"TRUE", everyFrame=false)
+    on TRUE → Special Reward Dlg
+    on FALSE → Score Thresholds
+  }
+
+  state Score Thresholds {
+    IntCompare(integer1=var "Score", integer2=62, equal=→"3", lessThan=(none), greaterThan=→"3", everyFrame=false)
+    IntCompare(integer1=var "Score", integer2=35, equal=→"2", lessThan=(none), greaterThan=→"2", everyFrame=false)
+    IntCompare(integer1=var "Score", integer2=0, equal=→"FINISHED", lessThan=→"FINISHED", greaterThan=→"1", everyFrame=false)
+    on 3 → Reward Large Dlg
+    on 2 → Reward Medium Dlg
+    on 1 → Reward Small Dlg
+    on FINISHED → No Reward Dlg
+  }
+
+  state Reward Large Dlg {
+    GetCostFromReference(Reference=Bay Boatbug Game Reward Large (dataassets_assets_assets/dataassets/costs.bundle), StoreValue=var "Geo Reward")
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FINISH_3", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Give Geo
+  }
+
+  state Reward Medium Dlg {
+    GetCostFromReference(Reference=Bay Boatbug Game Reward Medium (dataassets_assets_assets/dataassets/costs.bundle), StoreValue=var "Geo Reward")
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FINISH_2", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Give Geo
+  }
+
+  state Reward Small Dlg {
+    GetCostFromReference(Reference=Bay Boatbug Game Reward Small (dataassets_assets_assets/dataassets/costs.bundle), StoreValue=var "Geo Reward")
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FINISH_1", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Give Geo
+  }
+
+  state No Reward Dlg {
+    RunDialogue(Sheet="Bay", Key="BOATBUG_GAME_PRE_FINISH_0", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  sequence state Give Geo {
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    AddCurrency(Target=Self, CurrencyType=Money, Amount=var "Geo Reward")
+    on FINISHED → End Dialogue
+  }
+
+  sequence state Give Reward {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    SavedItemGetV2(Item=Sub Hanging Shells (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle), Amount=1, ShowPopup=true)
+    SetPlayerDataBool(boolName="BoatbugGaveGameReward", value=true)
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → Give Geo
+  }
+
+  sequence state Fade Down {
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    Wait(time=0.25, finishEvent=(none), realTime=false)
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=boatbug_arrive_depart (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Shop Call")
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    TransitionToAudioSnapshot(snapshot=Silent (audioobjects_assets_all.bundle), transitionTime=3)
+    ScreenFader(startColour=(0, 0, 0, 0), endColour=(0, 0, 0, 1), duration=0.5)
+    Wait(time=1, finishEvent=(none), realTime=false)
+    PlayAudioEvent(audioClip=boatbug_get_into_boat_and_push_off_over_black (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Wait(time=4, finishEvent=(none), realTime=false)
+    TransitionToAudioSnapshot(snapshot=at None (audioobjects_assets_all.bundle), transitionTime=1.5)
+    TransitionToAudioSnapshot(snapshot=Off (audioobjects_assets_all.bundle), transitionTime=1.5)
+    Wait(time=1.5, finishEvent=(none), realTime=false)
+    on FINISHED → Load Next Scene
+  }
+
+  state Post End {
+    SetPlayerDataBool(boolName="BoatbugPostEndConvo", value=true)
+    RunDialogue(Sheet="Bay", Key="BOATBUG_CAPTAIN_DEFEATED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Regain Control 2 {
+    SetIsKinematic2d(gameObject=var "Hero", isKinematic=false)
+    SetPlayerDataBool(boolName="disablePause", value=false)
+    RemoveHeroInputBlocker(Blocker=Self)  // disabled
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RegainControl", parameters=[], storeResult=(unset var), EveryFrame=false)  // disabled
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    HeroControllerMethods(method=SetSilkRegenBlocked, parameters=[false], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    on FINISHED → Reward Score?
+  }
+
+  var Score: int = 0
+  var Geo Reward: int = 0
+  var Audio Loop Voice: gameObject = Bay Boatbug Game Pre/Audio Loop Voice
+}

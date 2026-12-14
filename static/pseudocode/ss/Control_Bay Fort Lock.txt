@@ -1,0 +1,134 @@
+# Control
+# 1 location(s):
+#   Bay_Fort_11 / Bay Fort Lock
+
+fsm Control {
+  start Pause
+
+  state Pause {
+    NextFrameEvent(sendEvent=→"FINISHED")
+    on FINISHED → Init
+  }
+
+  state Init {
+    PlayerDataBoolTest(boolName=var "PD Bool", isTrue=→"ACTIVATED", isFalse=(none))
+    on FINISHED → Idle
+    on ACTIVATED → Activated
+  }
+
+  state Activated {
+    SetCollider(gameObject=var "CamLock", active=false, resetOnExit=false)
+    SendMessage(gameObject=var "Door", delivery=SendMessage, options=1, functionCall=Opened())
+    SendEventByName(eventTarget=GameObject(var "z_Gate"), sendEvent="ACTIVATE", delay=0, everyFrame=false)
+    GetScale(gameObject=Self, vector=(unset), xScale=var "Rotation", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
+    FloatMultiply(floatVariable=var "Rotation", multiplyBy=-90, everyFrame=false)
+    SetRotation(gameObject=var "Lock Sprite", quaternion=(unset), vector=(unset), xAngle=(unset), yAngle=(unset), zAngle=var "Rotation", space=0, everyFrame=false, lateUpdate=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    SetCollider(gameObject=var "Partner Lock", active=false, resetOnExit=false)
+    SetSpriteRendererSprite(gameObject=var "Lock Sprite", sprite=var "Unlocked Sprite")
+  }
+
+  state Idle {
+    on INTERACT → Inspect
+  }
+
+  sequence state Has Key? {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    CollectableItemGetData(CollectedAmount=(unset), NeededAmount=1, IsCollected=→"YES", NotCollected=→"NO", ItemName="", Sprite=var "", Item=var "Key Item")
+    on YES → Use Dialogue
+    on NO → Inspect End
+    on CONVO_END_FORCED → Inspect End
+  }
+
+  state Inspect {
+    RunDialogue(Sheet="Bay", Key=var "Inspect Game Text", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=Top, OffsetY=0, Target=Self)
+    on CONVO_END → Has Key?
+    on CONVO_END_FORCED → Inspect End
+  }
+
+  state Inspect End {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Idle
+  }
+
+  state Use Dialogue {
+    DialogueYesNoItemV3(Prompt={Sheet="UI", Key="USE_ITEM_PROMPT"}, RequiredItem=var "Key Item", RequiredAmount=1, ShowCounter=false, ConsumeItem=false, WillGetItem=<null>, YesEvent=→"YES", NoEvent=→"NO", ReturnHUDAfter=false)
+    on NO → Inspect End
+    on CONVO_END_FORCED → Inspect End
+    on YES → Set Anim
+  }
+
+  state Key Anim Start {
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName=var "Key Anim Start")
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on CONVO_END_FORCED → Inspect End
+    on FINISHED → Unlock Flash
+  }
+
+  state Set Anim {
+    SetStringValue(stringVariable=var "Key Anim Start", stringValue="Collect Stand 1", everyFrame=false)
+    SetStringValue(stringVariable=var "Key Anim End", stringValue="Collect Stand 3", everyFrame=false)
+    on FINISHED → Key Anim Start
+  }
+
+  state Unlock Flash {
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Tiny Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    PlayAudioEvent(audioClip=key_new_turn_unlock (sfxstatic_assets_areaslab.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Wait(time=0.15, finishEvent=→"FINISHED", realTime=false)
+    ActivateGameObject(gameObject=var "Unlock Flash", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetPlayerDataBool(boolName=var "PD Bool", value=true)
+    CollectableItemTakeV2(Amount=1, ShowCounter=false, TakeDisplay=Silent, Item=var "Key Item")
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    on FINISHED → Key Anim End
+  }
+
+  state Unlock {
+    SetCollider(gameObject=var "Partner Lock", active=false, resetOnExit=false)
+    GetScale(gameObject=Self, vector=(unset), xScale=var "Rotation", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
+    FloatMultiply(floatVariable=var "Rotation", multiplyBy=-90, everyFrame=false)
+    AnimateRotationTo(gameObject=var "Lock Sprite", fromValue=0, toValue=var "Rotation", worldSpace=false, negativeSpace=false, time=0.5, speed=(unset), delay=(unset), easeType=22, reverse=false, finishEvent=(none), realTime=false)
+    Wait(time=0.6, finishEvent=→"FINISHED", realTime=false)
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Unlock Finish
+  }
+
+  state Key Anim End {
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName=var "Key Anim End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    Wait(time=0.34, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Unlock
+  }
+
+  sequence state Open {
+    SetCollider(gameObject=var "CamLock", active=false, resetOnExit=false)
+    SendMessage(gameObject=var "Unlock Animator", delivery=SendMessage, options=1, functionCall=StartAnimation())
+    Wait(time=var "Unlock Delay", finishEvent=(none), realTime=false)
+    SendMessage(gameObject=var "Door", delivery=SendMessage, options=1, functionCall=Open())
+    SendEventByName(eventTarget=GameObject(var "z_Gate"), sendEvent="OPEN", delay=0, everyFrame=false)
+  }
+
+  state Unlock Finish {
+    Wait(time=0.4, finishEvent=→"FINISHED", realTime=false)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Tiny Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    SetSpriteRendererSprite(gameObject=var "Lock Sprite", sprite=var "Unlocked Sprite")
+    on FINISHED → Open
+  }
+
+  var Unlock Delay: float = 0
+  var Inspect Game Text: string = "INSPECT_FORT_CELL_LOCK"
+  var PD Bool: string = "BoatbugReturned"
+  var Door: gameObject = Bay Fort Cage Door
+  var Partner Lock: gameObject = <null>
+  var z_Gate: gameObject = <null>
+  var Unlock Animator: gameObject = Bay Fort Lock/bay_fort_cell_lock_0003_1
+  var Key Item: object = Fort Cell Key (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle)
+
+  var Rotation: float = 0
+  var Amount: int = 0
+  var Key Anim Start: string = ""
+  var Key Anim End: string = ""
+  var Lock Sprite: gameObject = Bay Fort Lock/jail_gate_lock_backing_0001_1
+  var Unlock Flash: gameObject = Bay Fort Lock/Unlock Flash
+  var CamLock: gameObject = <null>
+  var Unlocked Sprite: object = jail_gate_lock_backing_0001_1_slotted (atlases_assets_assets/sprites/_atlases/jail.spriteatlas.bundle)
+}

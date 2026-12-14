@@ -1,0 +1,459 @@
+# Control
+# 1 location(s):
+#   Bay_01 / Hermit Man
+
+fsm Control {
+  start Init
+  on PIRATE ASSAULT → Assault  // from any state
+  on BATTLE START → Battle Idle  // from any state
+
+  state Init {
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateLookAnimNPC(Activate=false, IsFacingLeft=(unset), Target=Self)
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    ActivateGameObject(gameObject=var "Idle Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Will Holler?
+  }
+
+  state Hidden {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Shell")
+    CheckAlertRangeByNameV2(eventTarget=Self, alertRangeName=var "Alert Range Name", storeResult=false, sendEvent="ALERT", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=→"ALERT", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    ActivateGameObject(gameObject=var "Idle Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on ALERT → Emerge 1
+    on TINKED → Emerge 1
+    on STARTLE → Emerge 1
+  }
+
+  state Emerge 1 {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Emerge", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayAudioEvent(audioClip=enemy_bone_crack_2 (sfxstatic_assets_areabone.bundle), pitchMin=1, pitchMax=1, volume=0.6, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=bone_goomba_head_shake_in_ground (sfxstaticpatch_assets_areabay.bundle), pitchMin=0.9, pitchMax=0.9, volume=0.7, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayParticleEmitter(gameObject=var "Pt Spray", emit=0, resetIfPlaying=false)
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice Shell", audioClipTable=bay_greeter_alert (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    on FINISHED → Emerge 2
+  }
+
+  state Idle {
+    SetFloatValue(floatVariable=var "Hide Timer", floatValue=0, everyFrame=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=var "Performance State", EveryFrame=true)
+    ConvertEnumToString(enumVariable=var "Performance State", stringVariable=var "Performance String", everyFrame=true)
+    StringCompare(stringVariable=var "Performance String", compareTo="ActiveInner", equalEvent=(none), notEqualEvent=(none), storeResult=var "Hearing Noise Inner", everyFrame=true)
+    StringCompare(stringVariable=var "Performance String", compareTo="ActiveOuter", equalEvent=(none), notEqualEvent=(none), storeResult=var "Hearing Noise Outer", everyFrame=true)
+    BoolAnyTrue(boolVariables=[var "Hearing Noise Inner", var "Hearing Noise Outer"], sendEvent=(none), storeResult=var "Hearing Noise", everyFrame=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Stay Awake Range", storeResult=var "Hero Near", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    SetFloatValueV2(floatVariable=var "Hide Timer", floatValue=0, everyFrame=true, activeBool=var "Hero Near")
+    FloatAdd(floatVariable=var "Hide Timer", add=1, everyFrame=true, perSecond=true)
+    FloatTestToBool(float1=var "Hide Timer", float2=2, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Hide Timer Expired", everyFrame=true)
+    BoolTestMulti(boolVariables=[var "Hide Timer Expired", var "Pirates Departed", var "Hearing Noise"], boolStates=[true, false, false], trueEvent=→"HIDE", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    FloatCompare(float1=var "Hide Timer", float2=2, tolerance=0, equal=(none), lessThan=(none), greaterThan=→"HIDE", everyFrame=true)  // disabled
+    GetJournalKillData(Record=Flying Reelbug (dataassets_assets_assets/dataassets/enemyjournal/journalrecords.bundle), KillCount=(unset), IsKilled=var "Has Killed Catching Game", IsCompleted=(unset), KilledEvent=(none), CompletedEvent=(none))
+    PlayerDataBoolMultiTest(boolTests=[{boolName="bayTownGreeter_gaveFlag", inputBool=(unset), expectedValue=false, storeValue=(unset)}, {boolName="defeatedBayGull", inputBool=(unset), expectedValue=true, storeValue=(unset)}, {boolName="upgradedSeafarerCrest", inputBool=(unset), expectedValue=true, storeValue=(unset)}, {boolName="", inputBool=var "Has Killed Catching Game", expectedValue=true, storeValue=(unset)}], storeValue=var "Queued Flag Convo", passedEvent=→"HOLLER", failedEvent=(none))
+    on INTERACT → Convo Choice
+    on TINKED → Bonk
+    on HIDE → Hide
+    on HOLLER → Holler Turn
+  }
+
+  state Repeat {
+    GetPlayerDataBool(boolName="UnlockedBaySubmersible", storeValue=var "Boatbug Missing")
+    ConvertBoolToString(boolVariable=var "Boatbug Missing", stringVariable=var "Convo Key", falseString="BAY_GREETER_REPEAT", trueString="BAY_GREETER_REPEAT_NO_BOATBUG", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "Convo Key", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state End Dialogue {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    Wait(time=0.3, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Idle
+  }
+
+  state Activate {
+    SetProperty(targetProperty=HeroPerformanceSingReaction.IsForced on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateLookAnimNPC(Activate=true, IsFacingLeft=(unset), Target=Self)
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Idle Collider", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Idle
+  }
+
+  state Convo Choice {
+    BoolTest(boolVariable=var "Enduring Assault", isTrue=→"ASSAULT", isFalse=(none), everyFrame=false)
+    PlayerDataBoolTest(boolName="defeatedBayTownAssault", isTrue=→"POST ASSAULT", isFalse=(none))
+    PlayerDataBoolTest(boolName="bayTownGreeter_met", isTrue=(none), isFalse=→"MEET")
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"DELIVERY", CompletedEvent=(none), Quest=Courier Delivery Bay (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    GetPlayerDataBool(boolName="visitedBayFort", storeValue=var "Visited Scourer Fort")
+    GetPlayerDataBool(boolName="bayTownGreeter_convo1", storeValue=var "Did First Convo")
+    BoolTestMulti(boolVariables=[var "Did First Convo", var "Visited Scourer Fort"], boolStates=[false, false], trueEvent=→"1", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    PlayerDataBoolTrueAndFalse(trueBool="bayTownGreeter_convo2ready", falseBool="bayTownGreeter_convo2", isTrue=→"2", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="UnlockedBaySubmersible", falseBool="bayTownGreeter_convoBoatbugMissing", isTrue=→"BOATBUG MISSING", isFalse=(none))
+    GetPlayerDataBool(boolName="bayTownGreeter_questboardConvo", storeValue=var "Did Wishwall Convo")
+    GetQuestState(IsAccepted=(unset), IsCompleted=var "Completed Gull Egg Quest", Quest=Bay Gull Eggs (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    BoolTestMulti(boolVariables=[var "Did Wishwall Convo", var "Completed Gull Egg Quest"], boolStates=[false, false], trueEvent=→"WISHWALL", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    GetPlayerDataBool(boolName="bayHugeGullChasedFromTavern", storeValue=var "Completed Huge Gull Quest")
+    GetPlayerDataBool(boolName="bayTownGreeter_airshipRumour", storeValue=var "Did Airship Rumour Convo")
+    GetPlayerDataBool(boolName="collectedFortCellKey", storeValue=var "Temp Bool")
+    GetPlayerDataBool(boolName="upgradedSeafarerCrest", storeValue=var "Upgraded Seafarer Crest")
+    GetPlayerDataBool(boolName="tavernLookout_airshipConvo", storeValue=var "Did Airship Rumour Peep Convo")
+    BoolTestMulti(boolVariables=[var "Did Airship Rumour Convo", var "Completed Huge Gull Quest", var "Temp Bool", var "Upgraded Seafarer Crest", var "Did Airship Rumour Peep Convo"], boolStates=[false, true, false, true, false], trueEvent=→"AIRSHIP RUMOUR", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    on MEET → Meet
+    on WISHWALL → Wishwall
+    on FINISHED → Repeat
+    on ASSAULT → After Assault
+    on DELIVERY → Talk Delivery
+    on POST ASSAULT → Post Assault Convo Choice
+    on 1 → Talk 1
+    on 2 → Talk 2
+    on BOATBUG MISSING → Boatbug Missing
+    on AIRSHIP RUMOUR → Airship Rumour
+  }
+
+  state Bonk {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_greeter_hit (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    CallMethodProper(gameObject=Self, behaviour="HeroPerformanceSingReaction", methodName="StopBehaviour", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateLookAnimNPC(Activate=false, IsFacingLeft=(unset), Target=Self)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Bonk", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    PlayParticleEmitter(gameObject=var "Pt Spray", emit=0, resetIfPlaying=false)
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    on FINISHED → Bonk Emerge
+    on TINKED → Bonk
+  }
+
+  state Hide {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_greeter_hide (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    AudioStop(gameObject=var "Audio Loop Voice", fadeTime=0)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateLookAnimNPC(Activate=false, IsFacingLeft=(unset), Target=Self)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Hide", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEvent(audioClip=enemy_bone_crack_1 (sfxstatic_assets_areabone.bundle), pitchMin=1, pitchMax=1, volume=0.6, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayRandomAudioClipTable(Table=movement_wet (sfxdynamic_assets_areaboneareacoralareacrawlareagreymoorareashellwood.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayParticleEmitter(gameObject=var "Pt Spray", emit=0, resetIfPlaying=false)
+    on TINKED → Bonk
+    on FINISHED → Hidden
+  }
+
+  state Emerge 2 {
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayAudioEvent(audioClip=enemy_bone_crack_1 (sfxstatic_assets_areabone.bundle), pitchMin=1, pitchMax=1, volume=0.75, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayRandomAudioClipTable(Table=movement_wet (sfxdynamic_assets_areaboneareacoralareacrawlareagreymoorareashellwood.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    on FINISHED → Activate
+  }
+
+  state Meet {
+    GetPlayerDataBool(boolName="bayTownGreeter_doSimpleMeet", storeValue=var "Do Simple Meet")
+    GetPlayerDataInt(intName="BoatbugTrips", storeValue=var "Boatbug Trips")
+    IntTestToBool(int1=var "Boatbug Trips", int2=1, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Well Travelled", everyFrame=false)
+    BoolAnyTrue(boolVariables=[var "Do Simple Meet", var "Well Travelled"], sendEvent=(none), storeResult=var "Will Do Simple Meet", everyFrame=false)
+    ConvertBoolToString(boolVariable=var "Will Do Simple Meet", stringVariable=var "Convo Key", falseString="BAY_GREETER_MEET", trueString="BAY_GREETER_MEET_GENERIC", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "Convo Key", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_met", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Wishwall {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_WISHWALL", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_questboardConvo", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Assault {
+    SetBoolValue(boolVariable=var "Enduring Assault", boolValue=true, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Hide")
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    ActivateLookAnimNPC(Activate=false, IsFacingLeft=(unset), Target=Self)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetRandomAudioClipFromTable(Table=bay_greeter_scared_loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Audio Loop Voice Shell", AutoPlay=true, delay=0)
+    on FINISHED → Assault Idle
+  }
+
+  state Assault Idle {
+    on TINKED → Assault Tink
+  }
+
+  state Assault Tink {
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Bonk To Hide")
+    PlayParticleEmitter(gameObject=var "Pt Spray", emit=0, resetIfPlaying=false)
+    PlayParticleEmitter(gameObject=var "Pt Spray", emit=0, resetIfPlaying=false)
+    on FINISHED → Assault Idle
+  }
+
+  state After Assault {
+    SetStringValueBool(stringVariable=var "Convo Key", testBool=var "Spoken", trueValue="BAY_GREETER_AFTER_ASSAULT_REPEAT", falseValue="BAY_GREETER_AFTER_ASSAULT", everyframe=false)
+    RunDialogue(Sheet="Bay", Key=var "Convo Key", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetBoolValue(boolVariable=var "Spoken", boolValue=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Pirates Departed", boolValue=false, everyFrame=false)
+    on CONVO_END → End Dialogue
+  }
+
+  state Depart Pause {
+    Wait(time=0.1, finishEvent=(none), realTime=false)
+    SetBoolValue(boolVariable=var "Pirates Departed", boolValue=true, everyFrame=false)
+    on FINISHED → Battle Idle
+  }
+
+  state Battle Idle {
+    WaitBool(boolTest=var "Pirates Departed", time=5, finishEvent=→"ALERT", realTime=false)
+    ActivateGameObject(gameObject=var "Rest Collider", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    AudioStop(gameObject=var "Audio Loop Voice Shell", fadeTime=2)
+    on PIRATES DEPART → Depart Pause
+    on ALERT → Emerge 1
+  }
+
+  state Talk Delivery {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_DELIVERY", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Delivery Quest End
+  }
+
+  sequence state Delivery Quest End {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    EndQuest(ConsumeCurrency=true, Quest=Courier Delivery Bay (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on FINISHED → Talk Delivery Post
+  }
+
+  state Talk Delivery Post {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_DELIVERY_POST", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Delivery Quest Reward
+  }
+
+  sequence state Delivery Quest Reward {
+    EndDialogue(ReturnControl=false, ReturnHUD=true, Target=Self, UseChildren=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    GetQuestRewardV2(StoreReward=var "Reward", StoreAmount=var "Reward Amount", Quest=Courier Delivery Bay (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    SavedItemGetV2(Item=var "Reward", Amount=var "Reward Amount", ShowPopup=true)
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Idle
+  }
+
+  state Post Assault Convo Choice {
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"DELIVERY", CompletedEvent=(none), Quest=Courier Delivery Bay (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    PlayerDataBoolTrueAndFalse(trueBool="upgradedSeafarerCrest", falseBool="bayTownGreeter_convoEnd", isTrue=→"POST END", isFalse=(none))
+    BoolTest(boolVariable=var "Queued Flag Convo", isTrue=→"FLAG", isFalse=(none), everyFrame=false)
+    PlayerDataBoolTrueAndFalse(trueBool="BoatbugReturned", falseBool="bayTownGreeter_convoBoatbugReturned", isTrue=→"BOATBUG RETURNED", isFalse=(none))
+    PlayerDataBoolTrueAndFalse(trueBool="UnlockedBaySubmersible", falseBool="bayTownGreeter_convoBoatbugMissing", isTrue=→"BOATBUG MISSING", isFalse=(none))
+    GetPlayerDataBool(boolName="bayHugeGullChasedFromTavern", storeValue=var "Completed Huge Gull Quest")
+    GetPlayerDataBool(boolName="bayTownGreeter_airshipRumour", storeValue=var "Did Airship Rumour Convo")
+    GetPlayerDataBool(boolName="collectedFortCellKey", storeValue=var "Temp Bool")
+    GetPlayerDataBool(boolName="upgradedSeafarerCrest", storeValue=var "Upgraded Seafarer Crest")
+    GetPlayerDataBool(boolName="tavernLookout_airshipConvo", storeValue=var "Did Airship Rumour Peep Convo")
+    BoolTestMulti(boolVariables=[var "Did Airship Rumour Convo", var "Completed Huge Gull Quest", var "Temp Bool", var "Upgraded Seafarer Crest", var "Did Airship Rumour Peep Convo"], boolStates=[false, true, false, true, false], trueEvent=→"AIRSHIP RUMOUR", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    GetPlayerDataVariable(VariableName="SethNpcLocation", StoreValue=var "Seth Location")
+    EnumCompare(enumVariable=var "Seth Location", compareTo=Bay, equalEvent=(none), notEqualEvent=(none), storeResult=var "Seth Here", everyFrame=false)
+    GetPlayerDataBool(boolName="bayTownGreeter_seth", storeValue=var "Seth Convo")
+    BoolTestMulti(boolVariables=[var "Seth Here", var "Seth Convo"], boolStates=[true, false], trueEvent=→"SETH", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    on POST END → Sea of Sorrow Completed
+    on BOATBUG RETURNED → Boatbug Returned
+    on DELIVERY → Talk Delivery
+    on FINISHED → Post Assault Repeat
+    on BOATBUG MISSING → Boatbug Missing
+    on FLAG → Gift Dlg
+    on AIRSHIP RUMOUR → Airship Rumour
+    on SETH → Seth Convo
+  }
+
+  state Post Assault Repeat {
+    GetPlayerDataBool(boolName="upgradedSeafarerCrest", storeValue=var "Completed Sea of Sorrow")
+    ConvertBoolToString(boolVariable=var "Completed Sea of Sorrow", stringVariable=var "Convo Key", falseString="BAY_GREETER_AFTER_ASSAULT_REPEAT2", trueString="BAY_GREETER_CAPTAIN_DEFEATED_REPEAT", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "Convo Key", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Talk 1 {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_TALK1", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_convo1", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Talk 2 {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_TALK2", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_convo2", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Sea of Sorrow Completed {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_CAPTAIN_DEFEATED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_convoEnd", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Boatbug Returned {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_BOATBUG_RETURNED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_convoBoatbugReturned", value=true)
+    SetPlayerDataBool(boolName="bayTownGreeter_convoBoatbugMissing", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Boatbug Missing {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_BOATBUG_MISSING", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_convoBoatbugMissing", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Holler Idle {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Holler Range", storeResult=var "Hero Near", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    BoolTest(boolVariable=var "Hero Near", isTrue=(none), isFalse=→"CANCEL", everyFrame=true)
+    WaitRandom(timeMin=2, timeMax=3, finishEvent=→"FINISHED", realTime=false)
+    on CANCEL → Idle
+    on TINKED → Bonk
+    on FINISHED → Check Is Singing
+    on INTERACT → Convo Choice
+  }
+
+  sequence state Holler {
+    LookAnimNpcOverrideTarget(OverrideTarget=var "Hero", Target=Self)
+    LookAnimNpcForceFacing(ForceFacing=false, FaceLeft=false, WaitUntilFinished=true, FinishedTurning=(none), Target=Self)
+    CallMethodProper(gameObject=Self, behaviour="HeroPerformanceSingReaction", methodName="StopBehaviour", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    ActivateLookAnimNPC(Activate=false, IsFacingLeft=(unset), Target=Self)
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    AudioPlayRandomVoiceFromTable(gameObject=var "Audio Loop Voice", audioClipTable=bay_greeter_hail (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Hail")
+    WaitRandom(timeMin=0.7, timeMax=1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Holler End
+    on TINKED → Bonk
+    on INTERACT → Holler End To Interact
+  }
+
+  state Gift Dlg {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_GIFT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Give Flag
+  }
+
+  sequence state Give Flag {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    SetPlayerDataBool(boolName="bayTownGreeter_gaveFlag", value=true)
+    SavedItemGetV2(Item=Hornet House Flag (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle), Amount=1, ShowPopup=true)
+    LookAnimNpcOverrideTarget(OverrideTarget=<null>, Target=Self)
+    SetStringValue(stringVariable=var "Alert Range Name", stringValue="Alert Range", everyFrame=false)
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    on FINISHED → End Dialogue
+  }
+
+  state Airship Rumour {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_AIRSHIP_RUMOUR", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_airshipRumour", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state Seth Convo {
+    RunDialogue(Sheet="Bay", Key="BAY_GREETER_TALK_SETH", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="bayTownGreeter_seth", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  sequence state Holler End {
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Hail End", AnimationCompleteEvent=(none))
+    ActivateLookAnimNPC(Activate=true, IsFacingLeft=(unset), Target=Self)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    on FINISHED → Holler Idle
+    on INTERACT → Holler End To Interact 2
+  }
+
+  state Check Is Singing {
+    GetProperty(targetProperty=HeroPerformanceSingReaction.IsSinging on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    GetProperty(targetProperty=HeroPerformanceSingReaction.IsStartled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    BoolTestMulti(boolVariables=[var "Is Singing", var "Is Startled"], boolStates=[false, false], trueEvent=→"FINISHED", falseEvent=→"CANCEL", storeResult=(unset), everyFrame=false)
+    on FINISHED → Holler
+    on CANCEL → Holler Idle
+  }
+
+  state Holler End To Interact {
+    Tk2dPlayAnimationWaitV2(Target=Self, ClipName="Hail End", AnimationCompleteEvent=(none))
+    on FINISHED → Restore States
+  }
+
+  state Holler End To Interact 2 {
+    Tk2dWatchAnimationEventsV3(gameObject=Self, eventInfo="", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED", sendTriggerEventIfAnimationChanged=false, sendCompleteEventIfAnimationChanged=true, animationInterruptedEvent=→"FINISHED")
+    on FINISHED → Restore States
+  }
+
+  state Restore States {
+    ActivateLookAnimNPC(Activate=true, IsFacingLeft=(unset), Target=Self)
+    SetProperty(targetProperty=HeroPerformanceSingReaction.enabled on Hermit Man@HeroPerformanceSingReaction, everyFrame=false)
+    on FINISHED → Convo Choice
+  }
+
+  state Bonk Emerge {
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    PlayRandomAudioClipTable(Table=movement_wet (sfxdynamic_assets_areaboneareacoralareacrawlareagreymoorareashellwood.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → Activate
+    on TINKED → Bonk
+  }
+
+  state Holler Turn {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Holler Range", storeResult=var "Hero Near", sendEvent="HOLLER", outOfRangeEvent="", everyFrame=true)
+    LookAnimNpcOverrideTarget(OverrideTarget=var "Hero", Target=Self)
+    LookAnimNpcForceFacing(ForceFacing=false, FaceLeft=false, WaitUntilFinished=true, FinishedTurning=(none), Target=Self)
+    SetFloatValueV2(floatVariable=var "Hide Timer", floatValue=0, everyFrame=true, activeBool=var "Hero Near")
+    FloatAdd(floatVariable=var "Hide Timer", add=1, everyFrame=true, perSecond=true)
+    FloatTestToBool(float1=var "Hide Timer", float2=2, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Hide Timer Expired", everyFrame=true)
+    BoolTestMulti(boolVariables=[var "Hide Timer Expired", var "Pirates Departed", var "Hearing Noise"], boolStates=[true, false, false], trueEvent=→"HIDE", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    on HOLLER → Holler
+    on TINKED → Bonk
+    on INTERACT → Convo Choice
+    on HIDE → Hide
+  }
+
+  state Will Holler? {
+    GetJournalKillData(Record=Flying Reelbug (dataassets_assets_assets/dataassets/enemyjournal/journalrecords.bundle), KillCount=(unset), IsKilled=var "Has Killed Catching Game", IsCompleted=(unset), KilledEvent=(none), CompletedEvent=(none))
+    PlayerDataBoolMultiTest(boolTests=[{boolName="bayTownGreeter_gaveFlag", inputBool=(unset), expectedValue=false, storeValue=(unset)}, {boolName="defeatedBayGull", inputBool=(unset), expectedValue=true, storeValue=(unset)}, {boolName="upgradedSeafarerCrest", inputBool=(unset), expectedValue=true, storeValue=(unset)}, {boolName="", inputBool=var "Has Killed Catching Game", expectedValue=true, storeValue=(unset)}], storeValue=var "Queued Flag Convo", passedEvent=(none), failedEvent=(none))
+    ConvertBoolToString(boolVariable=var "Queued Flag Convo", stringVariable=var "Alert Range Name", falseString="Alert Range", trueString="Holler Range", everyFrame=false)
+    on FINISHED → Hidden
+  }
+
+  var Hide Timer: float = 0
+  var Reward Amount: int = 0
+  var Value: int = 0
+  var Boatbug Trips: int = 0
+  var Boatbug Missing: bool = false
+  var Completed Gull Egg Quest: bool = false
+  var Completed Huge Gull Quest: bool = false
+  var Completed Sea of Sorrow: bool = false
+  var Did Airship Rumour Convo: bool = false
+  var Did First Convo: bool = false
+  var Did Wishwall Convo: bool = false
+  var Do Simple Meet: bool = false
+  var Enduring Assault: bool = false
+  var Has Killed Catching Game: bool = false
+  var Hearing Noise Outer: bool = false
+  var Hero Near: bool = false
+  var Hide Timer Expired: bool = false
+  var Pirates Departed: bool = false
+  var Queued Flag Convo: bool = false
+  var Seth Convo: bool = false
+  var Seth Here: bool = false
+  var Spoken: bool = false
+  var Temp Bool: bool = false
+  var Test: bool = false
+  var Upgraded Seafarer Crest: bool = false
+  var Visited Scourer Fort: bool = false
+  var Well Travelled: bool = false
+  var Will Do Simple Meet: bool = false
+  var Hearing Noise Inner: bool = false
+  var Hearing Noise: bool = false
+  var Is Singing: bool = false
+  var Is Startled: bool = false
+  var Did Airship Rumour Peep Convo: bool = false
+  var Convo Key: string = ""
+  var Performance String: string = ""
+  var Alert Range Name: string = ""
+  var Rest Collider: gameObject = Hermit Man/Rest Collider
+  var Idle Collider: gameObject = Hermit Man/Idle Collider
+  var Pt Spray: gameObject = Hermit Man/Pt Spray
+  var Audio Loop Voice: gameObject = Hermit Man/Audio Loop Voice
+  var Audio Loop Voice Shell: gameObject = Hermit Man/Audio Loop Voice Shell
+  var Reward: object = <null>
+  var Performance State: enum = HeroPerformanceRegion+AffectedState(0)
+  var Seth Location: enum = SethNpcLocations(0)
+}

@@ -1,0 +1,135 @@
+# Control
+# 1 location(s):
+#   Bay_Cave_01 / Group:3/submersible_outer
+
+fsm Control {
+  start Closed
+  on INERT → Inert  // from any state
+  on OPENED → Inside  // from any state
+  on PREPARE ENTRY → Force Open  // from any state
+  on CLOSED → Outside  // from any state
+
+  state Closed {
+    AnimatorPlay(gameObject=Self, stateName="Close", layer=0, normalizedTime=1, everyFrame=false)
+    BoolTest(boolVariable=var "Wait For Open", isTrue=→"WAIT", isFalse=(none), everyFrame=false)
+    on WAIT → Waiting
+    on FINISHED → Is Here?
+  }
+
+  state Waiting {
+    ActivateGameObject(gameObject=Group:3/submersible_outer/Shake Particles, activate=false, recursive=false, resetOnExit=true, everyFrame=false)
+    SendMessageV2(gameObject=Group:3/submersible_outer/Art Offset/Tilt Controller, delivery=BroadcastMessage, options=1, functionCall=SetStickActive(false), everyFrame=false)
+    on OPEN → Achievement
+  }
+
+  state Open {
+    PlayAudioEvent(audioClip=submarine_lid_open (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetBoolValue(boolVariable=var "Is Open", boolValue=true, everyFrame=false)
+    AnimatorPlayStateWait(target=Self, stateName="Open", finishEvent=→"FINISHED")
+    on FINISHED → Inside
+    on LINECASTER BEGIN → Open Finish Wait
+  }
+
+  state Outside {
+    CheckTrackTriggerCountV2(Target=Group:3/submersible_outer/Open Range, Count=0, Test=MoreThan, EveryFrame=true, SetBool=var "Is Hero Inside", SuccessEvent=(none), FailEvent=(none))
+    CheckTrackTriggerCountV2(Target=Group:3/submersible_outer/Fish Range, Count=0, Test=MoreThan, EveryFrame=true, SetBool=var "Is Fish Inside", SuccessEvent=(none), FailEvent=(none))
+    BoolTestMulti(boolVariables=[var "Is Hero Inside", var "Is Fish Inside"], boolStates=[true, false], trueEvent=→"ENTER", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    on ENTER → Open
+    on LINECASTER BEGIN → Linecaster Closed
+  }
+
+  state Inside {
+    CheckTrackTriggerCount(target=Group:3/submersible_outer/Close Range, count=0, test=LessThanOrEqual, everyFrame=true, successEvent=→"EXIT")
+    CheckTrackTriggerCountV2(Target=Group:3/submersible_outer/Fish Range, Count=0, Test=MoreThan, EveryFrame=true, SetBool=(unset), SuccessEvent=→"EXIT", FailEvent=(none))
+    on EXIT → Close
+    on LINECASTER BEGIN → Close Linecaster
+  }
+
+  state Close {
+    PlayAudioEvent(audioClip=submarine_lid_close (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=Self, stateName="Close", finishEvent=→"FINISHED")
+    on FINISHED → Outside
+  }
+
+  state Is Here? {
+    PlayerDataVariableTest(VariableName="UnlockedBaySubmersible", ExpectedValue=true, IsExpectedEvent=→"TRUE", IsNotExpectedEvent=(none))
+    CheckSceneName(sceneName="Bay_Island_Basement_03", equalEvent=→"TRUE", notEqualEvent=(none))
+    CheckSceneName(sceneName="Bay_Treasure_Island", equalEvent=→"TRUE", notEqualEvent=(none))
+    on FINISHED → Not Here
+    on TRUE → Outside
+  }
+
+  state Not Here {
+    ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+  }
+
+  state Inert {
+  }
+
+  state Force Open {
+    AnimatorPlay(gameObject=Self, stateName="Open", layer=0, normalizedTime=1, everyFrame=false)
+    on FINISH ENTRY → Inside
+  }
+
+  sequence state Close Linecaster {
+    Wait(time=0.5, finishEvent=(none), realTime=false)
+    PlayAudioEvent(audioClip=submarine_lid_close (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetBoolValue(boolVariable=var "Is Open", boolValue=false, everyFrame=false)
+    AnimatorPlayStateWait(target=Self, stateName="Close", finishEvent=(none))
+    on LINECASTER END → Check Open
+    on FSM CANCEL → Check Open
+    on FINISHED → Linecaster Closed
+  }
+
+  state Fish Wait {
+    Wait(time=1, finishEvent=→"FINISHED", realTime=false)
+    on LINECASTER BEGIN → Linecaster Closed
+    on FINISHED → Fish Pickup Check
+  }
+
+  state Linecaster Closed {
+    on LINECASTER END → Fish Wait
+    on FSM CANCEL → Fish Wait
+  }
+
+  state Open Finish Wait {
+    Wait(time=1.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Close Linecaster
+    on LINECASTER END → Check Open
+  }
+
+  state Fish Pickup Wait {
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on LINECASTER BEGIN → Linecaster Closed
+    on FINISHED → Outside
+  }
+
+  state Fish Pickup Check {
+    CheckTrackTriggerCountV2(Target=Group:3/submersible_outer/Pickup Close Range, Count=0, Test=MoreThan, EveryFrame=true, SetBool=var "Is Hero Inside", SuccessEvent=(none), FailEvent=(none))
+    CheckTrackTriggerCountV2(Target=Group:3/submersible_outer/Fish Range, Count=0, Test=MoreThan, EveryFrame=true, SetBool=var "Is Fish Inside", SuccessEvent=(none), FailEvent=(none))
+    BoolTestMulti(boolVariables=[var "Is Hero Inside", var "Is Fish Inside"], boolStates=[false, false], trueEvent=→"ENTER", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    on LINECASTER BEGIN → Linecaster Closed
+    on ENTER → Fish Pickup Wait
+  }
+
+  state Achievement {
+    SendMessageV2(gameObject=Group:3/submersible_outer/Art Offset/Tilt Controller, delivery=BroadcastMessage, options=1, functionCall=SetStickActive(true), everyFrame=false)
+    AwardQueuedAchievements(delay=0)
+    on FINISHED → Is Here?
+  }
+
+  sequence state Check Open {
+    BoolTest(boolVariable=var "Is Open", isTrue=→"TRUE", isFalse=(none), everyFrame=false)
+    on TRUE → Inside
+    on FINISHED → Outside
+  }
+
+  var Wait For Open: bool = false
+  var Is Here Editor Override: bool = true
+
+  var Is Hero Inside: bool = false
+  var Is Fish Inside: bool = false
+  var Is Open: bool = false
+  var Sub Scene: string = ""
+  var Sub Location: enum = BaySubTravelLocations(0)
+}

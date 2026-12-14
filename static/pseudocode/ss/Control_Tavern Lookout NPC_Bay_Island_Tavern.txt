@@ -1,0 +1,311 @@
+# Control
+# 1 location(s):
+#   Bay_Island_Tavern / Tavern Lookout NPC
+
+fsm Control {
+  start Init
+  on GULL ATTACKING → Set Gull Attacking  // from any state
+
+  state Init {
+    ActivateTalkAnimNPC(Activate=false, StopInstantly=true, Target=Self)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Look")
+    ActivateGameObject(gameObject=var "CamLock Talk", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Looking
+  }
+
+  state Looking {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1, MaxReactDelay=1, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on INTERACT → Turn To Talk
+    on STARTLE → Startle To Idle
+    on SING → Startle To Idle
+  }
+
+  state Turn To Talk {
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Lookout Turn F", animationTriggerEvent=(none), animationCompleteEvent=→"NEXT")
+    ActivateGameObject(gameObject=var "CamLock Talk", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on NEXT → Convo Choice
+  }
+
+  state Convo Choice {
+    ActivateTalkAnimNPC(Activate=true, StopInstantly=true, Target=Self)
+    ActivateGameObject(gameObject=var "CamLock Talk", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Talk")  // disabled
+    GetQuestState(IsAccepted=var "Accepted Quest", IsCompleted=(unset), Quest=Obtain Lightning Shield (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    PlayerDataBoolTrueAndFalse(trueBool="upgradedSeafarerCrest", falseBool="tavernLookout_endConvo", isTrue=→"END", isFalse=(none))
+    PlayerDataBoolTest(boolName="tavernLookout_met", isTrue=(none), isFalse=→"MEET")
+    GetPlayerDataBool(boolName="DiscoveredLocation_Blue", storeValue=var "Discovered Blue Island")
+    BoolTestMulti(boolVariables=[var "Discovered Blue Island", var "Accepted Quest"], boolStates=[true, false], trueEvent=→"OFFER QUEST", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    CollectableItemGetDataV3(CollectedAmount=(unset), IsHoldingAny=(unset), NeededAmount=1, IsCollected=→"CAN COMPLETE", NotCollected=(none), ItemName="", Sprite=var "", ReadSource=Inventory, Item=Bay Tavern Lookout Keepsake (dataassets_assets_assets/dataassets/collectables/collectableitems.bundle))
+    GetPlayerDataBool(boolName="collectedFortCellKey", storeValue=var "Collected Fort Cell Key")
+    GetPlayerDataBool(boolName="tavernLookout_airshipConvo", storeValue=var "Talked Airship")
+    GetPlayerDataBool(boolName="upgradedSeafarerCrest", storeValue=var "Upgraded Seafarer Crest")
+    GetPlayerDataBool(boolName="bayHugeGullChasedFromTavern", storeValue=var "Defeated Giant Gull")
+    BoolTestMulti(boolVariables=[var "Collected Fort Cell Key", var "Talked Airship", var "Upgraded Seafarer Crest", var "Defeated Giant Gull"], boolStates=[false, false, true, true], trueEvent=→"AIRSHIP", falseEvent=(none), storeResult=(unset), everyFrame=false)
+    CheckQuestStateV2(NotTrackedEvent=(none), IncompleteEvent=→"QUEST REPEAT", CompletedEvent=→"COMPLETED", Quest=Obtain Lightning Shield (dataassets_assets_assets/dataassets/questsystem/quests.bundle))
+    on MEET → Meet
+    on QUEST REPEAT → Quest Repeat
+    on FINISHED → Repeat
+    on COMPLETED → Quest Completed
+    on AIRSHIP → Airship Convo
+    on END → End Dlg
+    on OFFER QUEST → Offer Quest
+  }
+
+  state Meet {
+    SetPlayerDataBool(boolName="tavernLookout_met", value=true)
+    GetPlayerDataBool(boolName="DiscoveredLocation_Blue", storeValue=var "Discovered Blue Island")
+    BoolTestMulti(boolVariables=[var "Discovered Blue Island", var "Accepted Quest"], boolStates=[true, false], trueEvent=(none), falseEvent=(none), storeResult=var "Will Offer Quest", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_MEET", OverrideContinue=var "Will Offer Quest", PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Meet to Offer?
+  }
+
+  state End Dialogue {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    ActivateTalkAnimNPC(Activate=false, StopInstantly=true, Target=Self)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Idle")
+    ActivateGameObject(gameObject=var "CamLock Talk", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Idle
+  }
+
+  state Repeat {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_REPEAT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Idle {
+    Wait(time=2, finishEvent=→"TURN", realTime=false)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    on INTERACT → Convo Choice
+    on TURN → Turn To Look
+    on SING → Listening
+    on STARTLE → Startle Type
+  }
+
+  state Turn To Look {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout TurnToLook")
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    on FINISHED → Looking
+  }
+
+  state Sing {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Sing")
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=1, MaxReactDelay=1, None=→"END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    EnemySingControl(enemyGameObject=Self, audioPlayer=var "Audio Loop Voice", singAudioTable=MattG_NPC_Song (sfxdynamicpatch_assets_areabay.bundle), noThreadEffects=true, noPuppetString=true, randomSingStartTime=false, dontStopAudioOnExit=false, altThreadSpawnPoint=<null>)
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    on END → Sing End
+  }
+
+  sequence state Sing End {
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    Tk2dPlayAnimationWait(Target=Self, ClipName="Lookout Sing End", AnimationCompleteEvent=(none))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Idle")
+    on FINISHED → Idle
+  }
+
+  sequence state Startle {
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Idle")
+    on FINISHED → Idle
+  }
+
+  state Startle To Idle {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout TurnToIdle")
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=MattG_NPC_Grunt-Turn (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)  // disabled
+    on FINISHED → Idle
+  }
+
+  state Listening {
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=2, MaxReactDelay=2, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=→"END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on SING → Sing
+    on END → Idle
+  }
+
+  state Offer Quest {
+    GetPlayerDataBool(boolName="tavernLookout_questOffered", storeValue=var "Offered Quest")
+    SetPlayerDataBool(boolName="tavernLookout_questOffered", value=true)
+    ConvertBoolToString(boolVariable=var "Offered Quest", stringVariable=var "Convo Key", falseString="TAVERN_LOOKOUT_QUEST_OFFER", trueString="TAVERN_LOOKOUT_QUEST_REOFFER", everyFrame=false)
+    RunDialogue(Sheet="Bay", Key=var "Convo Key", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Quest Yes No
+  }
+
+  state Quest Yes No {
+    QuestYesNo(Quest=Obtain Lightning Shield (dataassets_assets_assets/dataassets/questsystem/quests.bundle), YesEvent=→"ACCEPT", NoEvent=→"REFUSE", ReturnHUDAfter=false)
+    on ACCEPT → Quest Accept
+    on REFUSE → Quest Decline
+  }
+
+  state Quest Accept {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_ACCEPT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Discover Location
+  }
+
+  state Quest Decline {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_DECLINE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Quest Repeat {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_REPEAT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Completed Repeat {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_REPEAT_COMPLETE", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Discover Location {
+    UnlockTelescopeLocation(UnlockMsgPrefab=Telescope Location Unlock Msg (localpoolprefabspatch_assets_areabay.bundle), BoolName="DiscoveredLocation_Raft", UpdateQuest=<null>)
+    on FINISHED → End Dialogue
+  }
+
+  state Airship Convo {
+    SetPlayerDataBool(boolName="tavernLookout_airshipConvo", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_AIRSHIP", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Meet to Offer? {
+    BoolTest(boolVariable=var "Will Offer Quest", isTrue=→"OFFER QUEST", isFalse=(none), everyFrame=false)
+    on OFFER QUEST → Offer Quest
+    on FINISHED → End Dialogue
+  }
+
+  state Quest Completed {
+    PlayerDataBoolTest(boolName="tavernLookout_questCompleteConvo", isTrue=→"FINISHED", isFalse=→"COMPLETED")
+    on COMPLETED → Completed 1
+    on FINISHED → Completed Repeat
+  }
+
+  state Completed 1 {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_COMPLETE_1", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Look Away
+  }
+
+  sequence state Look Away {
+    ActivateTalkAnimNPC(Activate=false, StopInstantly=true, Target=Self)
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    Wait(time=1, finishEvent=(none), realTime=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=MattG_NPC_Grunt-Turn (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout TurnToLook")
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → Completed 2
+  }
+
+  state Completed 2 {
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_COMPLETE_2", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → Look Back
+  }
+
+  sequence state Look Back {
+    EndDialogue(ReturnControl=false, ReturnHUD=false, Target=Self, UseChildren=false)
+    Wait(time=1, finishEvent=(none), realTime=false)
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout TurnToIdle")
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → Completed 3
+  }
+
+  state Completed 3 {
+    ActivateTalkAnimNPC(Activate=true, StopInstantly=true, Target=Self)
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_QUEST_COMPLETE_3", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    SetPlayerDataBool(boolName="tavernLookout_questCompleteConvo", value=true)
+    on CONVO_END → End Dialogue
+  }
+
+  state End Dlg {
+    SetPlayerDataBool(boolName="tavernLookout_endConvo", value=true)
+    SetPlayerDataBool(boolName="tavernLookout_met", value=true)
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_CAPTAIN_DEFEATED", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue
+  }
+
+  state Gull Attacking {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Scared")
+    on GULL LEFT → Gull Left Pause
+    on GULL SLAM → Gull Slam
+  }
+
+  sequence state Gull Slam {
+    Wait(time=0.1, finishEvent=(none), realTime=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Scared Shake")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    on FINISHED → Gull Attacking
+  }
+
+  state Gull Left Pause {
+    Wait(time=1, finishEvent=(none), realTime=false)
+    on FINISHED → Gull Left Idle
+  }
+
+  state Gull Left Idle {
+    ActivateInteractible(Target=Self, Activate=true, AllowQueueing=false, UseChildren=false)
+    AudioPlayDelay(gameObject=var "Audio Loop Voice", volume=(unset), oneShotClip=<null>, delay=1)
+    on INTERACT → Gull Left Talk
+    on STARTLE → Gull Left Startle
+  }
+
+  state Gull Left Startle {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=MattG_NPC_Grunt_Annoyed-Short (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Lookout Scared Shake")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    on FINISHED → Gull Left Idle
+  }
+
+  state Gull Left Talk {
+    AudioStopV2(gameObject=var "Audio Loop Voice", fadeTime=0, cancelOnEarlyExit=false)
+    RunDialogue(Sheet="Bay", Key="TAVERN_LOOKOUT_GULL_LEFT", OverrideContinue=false, PlayerVoiceTableOverride=<null>, PreventHeroAnimation=false, HideDecorators=false, TextAlignment=TopLeft, OffsetY=0, Target=Self)
+    on CONVO_END → End Dialogue 2
+  }
+
+  state End Dialogue 2 {
+    EndDialogue(ReturnControl=true, ReturnHUD=true, Target=Self, UseChildren=false)
+    on FINISHED → Gull Left Idle
+  }
+
+  state Set Gull Attacking {
+    SetRandomAudioClipFromTable(Table=MattG_NPC_Scared_Loop (sfxdynamicpatch_assets_areabay.bundle), AudioSource=var "Audio Loop Voice", AutoPlay=true, delay=0)
+    SetNPCSpeakingAudioTableV2(Target=Self, SpeakerEvent="", Table=MattG_NPC_Talk_Scared-001-cut (sfxdynamicpatch_assets_areabay.bundle))
+    on FINISHED → Gull Attacking
+  }
+
+  state Startle Type {
+    ActivateInteractible(Target=Self, Activate=false, AllowQueueing=false, UseChildren=false)
+    PlayRandomAudioClipTableV3(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false, StoreSpawned=var "")
+    SendEvent(eventTarget=Self, sendEvent=→"SHORT", delay=0, everyFrame=false)
+    SendRandomEventV4(events=[→"SHORT", →"LONG"], weights=[1, 1], eventMax=[2, 1], missedMax=[1, 2], activeBool=(unset))  // disabled
+    on SHORT → St Short
+    on LONG → St Long
+  }
+
+  state St Short {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=MattG_NPC_Grunt_Annoyed-Short (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimationWait(Target=Self, ClipName="Lookout Startle", AnimationCompleteEvent=(none))
+    on FINISHED → Startle
+  }
+
+  state St Long {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=MattG_NPC_Grunt_Annoyed-Long (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    Tk2dPlayAnimationWait(Target=Self, ClipName="Lookout Startle Long", AnimationCompleteEvent=(none))
+    on FINISHED → Startle
+  }
+
+  var Accepted Quest: bool = false
+  var Collected Fort Cell Key: bool = false
+  var Discovered Blue Island: bool = false
+  var Offered Quest: bool = false
+  var Talked Airship: bool = false
+  var Will Offer Quest: bool = false
+  var Upgraded Seafarer Crest: bool = false
+  var Defeated Giant Gull: bool = false
+  var Convo Key: string = ""
+  var Audio Loop Voice: gameObject = Tavern Lookout NPC/Audio Loop Voice
+  var CamLock Talk: gameObject = Tavern Lookout NPC/CamLock Talk
+}

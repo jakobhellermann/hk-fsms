@@ -30,6 +30,7 @@ fsm Harpoon Dash {
   }
 
   state Cancel All {
+    SetGameObject(variable=var "Ring", gameObject=<null>, everyFrame=false)
     BoolTest(boolVariable=var "Queued Move", isTrue=→"DO MOVE", isFalse=(none), everyFrame=false)
     SendMessage(gameObject=var "CamTarget", delivery=SendMessage, options=1, functionCall=SetHarpooning(false))
     SetScale(gameObject=var "Needle", vector=(unset), x=1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
@@ -124,6 +125,7 @@ fsm Harpoon Dash {
     HeroBoxControlV2(setOnExit=Normal, heroBoxState=Harpoon)
     SendMessage(gameObject=var "CamTarget", delivery=SendMessage, options=1, functionCall=SetHarpooning(true))
     SendMessageOnExit(gameObject=var "CamTarget", delivery=SendMessage, options=1, functionCall=SetHarpooning(false))
+    SetHeroCState(VariableName="isHarpoonDashing", Value=true, EveryFrame=false, SetOppositeOnExit=true)
     CheckCollisionSideEnter(topHit=(unset), rightHit=(unset), bottomHit=(unset), leftHit=(unset), topHitEvent=(none), rightHitEvent=→"FINISHED", bottomHitEvent=(none), leftHitEvent=→"FINISHED", otherLayer=false, otherLayerNumber=0, ignoreTriggers=false)  // disabled
     SetVelocityAsAngle(gameObject=Self, angle=var "Travel Angle", speed=var "Dash Speed", everyFrame=true)
     Wait(time=0.1, finishEvent=→"END", realTime=false)
@@ -146,6 +148,7 @@ fsm Harpoon Dash {
     on RING → Dashing Catch
     on CRUST WALL → Crust Wall
     on BOUNCE TINKED → Enemy Bounce
+    on END QUICK → End No Catch
   }
 
   state Catch {
@@ -286,7 +289,7 @@ fsm Harpoon Dash {
     ActivateGameObject(gameObject=var "Needle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     SetParent(gameObject=var "Needle", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
     SendMessageV2(gameObject=var "Casted Object", delivery=SendMessage, options=1, functionCall=HookStart(), everyFrame=false)
-    SendEventByName(eventTarget=GameObject(var "Casted Object"), sendEvent="HARPOON HOOKED", delay=0, everyFrame=false)
+    SendEventByNameUpwards(Target=var "Casted Object", EventName="HARPOON HOOKED")
     SendEventByName(eventTarget=GameObject(var "Casted Object"), sendEvent="HARPOONED", delay=0, everyFrame=false)
     DoDamage(damager=var "Harpoon Damager", target=var "Casted Object")
     SetBoolValue(boolVariable=var "Hit Something", boolValue=true, everyFrame=false)
@@ -329,7 +332,7 @@ fsm Harpoon Dash {
     SetParent(gameObject=var "Needle", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
     SendMessageV2(gameObject=var "Casted Object", delivery=SendMessage, options=1, functionCall=HookStart(), everyFrame=false)
     DoDamage(damager=var "Harpoon Damager", target=var "Casted Object")
-    SendEventByName(eventTarget=GameObject(var "Casted Object"), sendEvent="HARPOON HOOKED", delay=0, everyFrame=false)
+    SendEventByNameUpwards(Target=var "Casted Object", EventName="HARPOON HOOKED")
     SendEventByName(eventTarget=GameObject(var "Casted Object"), sendEvent="HARPOONED", delay=0, everyFrame=false)
     SetBoolValue(boolVariable=var "Hit Something", boolValue=true, everyFrame=false)
     on FINISHED → Suspend
@@ -425,6 +428,7 @@ fsm Harpoon Dash {
     HeroBoxControlV2(setOnExit=Normal, heroBoxState=Harpoon)
     SendMessage(gameObject=var "CamTarget", delivery=SendMessage, options=1, functionCall=SetHarpooning(true))
     SendMessageOnExit(gameObject=var "CamTarget", delivery=SendMessage, options=1, functionCall=SetHarpooning(false))
+    SetHeroCState(VariableName="isHarpoonDashing", Value=true, EveryFrame=false, SetOppositeOnExit=true)
     SetDamageHeroAndRecord(Target=var "Enemy", Enabled=false)
     GetParent(gameObject=var "Enemy", storeResult=var "Enemy Parent")
     SendEventByName(eventTarget=GameObject(var "Enemy"), sendEvent="HARPOON HOOKED", delay=0, everyFrame=false)
@@ -462,6 +466,8 @@ fsm Harpoon Dash {
     on CATCH → To Needle
     on RING → Dashing Catch
     on CRUST WALL → Crust Wall
+    on BOUNCE TINKED → Crust Wall
+    on END QUICK → End No Catch
   }
 
   state Hook Bounce {
@@ -514,13 +520,14 @@ fsm Harpoon Dash {
     SetDamageEnemyDirection(target=var "Harpoon Damager", damageDirection=180)
     SetFloatValue(floatVariable=var "Travel Angle", floatValue=180, everyFrame=false)
     SetGameObject(variable=var "Tink Candidate", gameObject=<null>, everyFrame=false)
-    HarpoonDashRayCheck(Hero=Self, Direction=-1, StoreHitObject=var "Casted Object", StoreHitPoint=var "Collision Point", NoHitEvent=→"FINISHED", TerrainEvent=→"HIT WALL", EnemyEvent=→"HIT ENEMY", RingEvent=→"RING", BouncePodEvent=→"BOUNCE POD", TinkEvent=→"HIT TINK")
+    HarpoonDashRayCheck(Hero=Self, Direction=-1, StoreHitObject=var "Casted Object", StoreHitPoint=var "Collision Point", NoHitEvent=→"FINISHED", TerrainEvent=→"HIT WALL", EnemyEvent=→"HIT ENEMY", RingEvent=→"RING", BouncePodEvent=→"BOUNCE POD", TinkEvent=→"HIT TINK", ClashTinkEvent=→"HIT CLASH")
     on FINISHED → Air Needle L
     on RING → Ring Connect L
     on BOUNCE POD → Enemy Needle L
     on HIT ENEMY → Enemy Needle L
     on HIT WALL → Wall Needle L
     on HIT TINK → Tink Needle L
+    on HIT CLASH → Tink Needle L
   }
 
   state Ring Connect L {
@@ -553,6 +560,7 @@ fsm Harpoon Dash {
   }
 
   state Ring Grab {
+    HeroBoxControlV2(setOnExit=Off, heroBoxState=RingGrab)
     SetBoolValue(boolVariable=var "Drop Queued", boolValue=false, everyFrame=false)
     SendMessage(gameObject=var "CamTarget", delivery=SendMessage, options=0, functionCall=EndFallStick())
     SetBoolValue(boolVariable=var "Jump Queued", boolValue=false, everyFrame=false)
@@ -572,8 +580,7 @@ fsm Harpoon Dash {
   }
 
   state Ring Grabbing {
-    SetBoolValue(boolVariable=var "Is Not Rail Slider", boolValue=var "Is Rail Slider", everyFrame=false)
-    BoolFlip(boolVariable=var "Is Not Rail Slider")
+    BoolTestMulti(boolVariables=[var "Is Rail Slider", var "Is Windy"], boolStates=[false, false], trueEvent=(none), falseEvent=(none), storeResult=var "Is Not Rail Slider", everyFrame=false)
     GetScale(gameObject=Self, vector=(unset), xScale=var "Scale X", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
     FloatSignToBool(Value=var "Scale X", StoreIsPositive=var "Facing L", EveryFrame=false)
     SetBoolValue(boolVariable=var "Facing R", boolValue=var "Facing L", everyFrame=false)
@@ -593,6 +600,7 @@ fsm Harpoon Dash {
     ListenForSuperdashV2(Target=Self, WasPressed=→"HARPOON CANCEL", WasReleased=(none), IsPressed=(none), IsNotPressed=(none), ActiveBool=(unset))
     SetPositionToObject2DLateUpdate(GameObject=Self, TargetObject=var "Hornet Grab Point", XOffset=0, YOffset=0)
     RayCast2dV2(fromGameObject=Self, fromPosition=(unset), direction=(0, 1), space=1, distance=1, minDepth=(unset), maxDepth=(unset), hitEvent=→"FORCE DISCONNECT", noHitEvent=(none), storeDidHit=(unset), storeHitObject=var "", storeHitPoint=(unset), storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=1, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    GameObjectIsActiveEveryFrame(Target=var "Ring", ActiveSpace=0, TrueEvent=(none), FalseEvent=→"FORCE DISCONNECT", StoreValue=(unset), EveryFrame=true)
     BoolTestMulti(boolVariables=[var "Up Is Pressed", var "Down Is Pressed", var "Left Is Pressed", var "Right Is Pressed", var "Is Not Rail Slider"], boolStates=[true, false, false, false, true], trueEvent=(none), falseEvent=(none), storeResult=var "Increment Up Timer", everyFrame=true)
     SetBoolValue(boolVariable=var "Up Is Not Pressed", boolValue=var "Increment Up Timer", everyFrame=true)
     BoolFlipEveryFrame(boolVariable=var "Up Is Not Pressed", everyFrame=true)
@@ -662,13 +670,14 @@ fsm Harpoon Dash {
     SetDamageEnemyDirection(target=var "Harpoon Damager", damageDirection=0)
     SetFloatValue(floatVariable=var "Travel Angle", floatValue=0, everyFrame=false)
     SetGameObject(variable=var "Tink Candidate", gameObject=<null>, everyFrame=false)
-    HarpoonDashRayCheck(Hero=Self, Direction=1, StoreHitObject=var "Casted Object", StoreHitPoint=var "Collision Point", NoHitEvent=→"FINISHED", TerrainEvent=→"HIT WALL", EnemyEvent=→"HIT ENEMY", RingEvent=→"RING", BouncePodEvent=→"BOUNCE POD", TinkEvent=→"HIT TINK")
+    HarpoonDashRayCheck(Hero=Self, Direction=1, StoreHitObject=var "Casted Object", StoreHitPoint=var "Collision Point", NoHitEvent=→"FINISHED", TerrainEvent=→"HIT WALL", EnemyEvent=→"HIT ENEMY", RingEvent=→"RING", BouncePodEvent=→"BOUNCE POD", TinkEvent=→"HIT TINK", ClashTinkEvent=→"HIT CLASH")
     on FINISHED → Air Needle R
     on RING → Ring Connect R
     on BOUNCE POD → Enemy Needle R
     on HIT ENEMY → Enemy Needle R
     on HIT WALL → Wall Needle R
     on HIT TINK → Tink Needle R
+    on HIT CLASH → Tink Needle R
   }
 
   state Ring Connect R {
@@ -691,11 +700,13 @@ fsm Harpoon Dash {
   }
 
   state Ring End {
+    HeroBoxControlV2(setOnExit=Off, heroBoxState=Normal)
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=StartAnimationControl())
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=RegainControl())
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=StartHarpoonDashCooldownShort())  // disabled
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=ResetAirMoves())
     Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)  // disabled
+    SetGameObject(variable=var "Ring", gameObject=<null>, everyFrame=false)
     on FINISHED → Unset Nail Charge
   }
 
@@ -752,9 +763,12 @@ fsm Harpoon Dash {
   state Grab Anim {
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Ring Grab Hornet")
     GetFsmBool(gameObject=var "Ring", fsmName="Control", variableName="Rail Slider", storeValue=var "Is Rail Slider", everyFrame=false)
-    BoolTest(boolVariable=var "Is Rail Slider", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    GetFsmInt(gameObject=var "Ring", fsmName="Control", variableName="Wind Direction", storeValue=var "Wind Direction", everyFrame=false)
+    IntCompareToBool(integer1=var "Wind Direction", integer2=0, equalBool=var "Is Windy", lessThanBool=(unset), greaterThanBool=(unset), everyFrame=false)
+    BoolFlip(boolVariable=var "Is Windy")
+    BoolTestMulti(boolVariables=[var "Is Rail Slider", var "Is Windy"], boolStates=[false, false], trueEvent=→"FINISHED", falseEvent=(none), storeResult=(unset), everyFrame=false)
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Ring Grab Rail")
-    on FINISHED → Ring Grab
+    on FINISHED → Force Facing?
   }
 
   state Force Disconnect {
@@ -790,7 +804,7 @@ fsm Harpoon Dash {
   }
 
   state Ring Turn {
-    BoolTest(boolVariable=var "Is Rail Slider", isTrue=→"CANCEL", isFalse=(none), everyFrame=false)
+    BoolTestMulti(boolVariables=[var "Is Rail Slider", var "Is Windy"], boolStates=[false, false], trueEvent=(none), falseEvent=→"CANCEL", storeResult=(unset), everyFrame=false)
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=FlipSprite())
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Ring Turn")
     Tk2dPlayFrame(gameObject=Self, frame=0)
@@ -827,8 +841,10 @@ fsm Harpoon Dash {
 
   state Harpoon Ring Cancel {
     PlayerdataIntCompare(playerdataInt="silk", compareTo=1, equal=(none), lessThan=→"CANCEL", greaterThan=(none))
+    HeroBoxControlV2(setOnExit=Off, heroBoxState=Normal)
     Translate(gameObject=Self, vector=(unset), x=(unset), y=-1, z=(unset), space=0, perSecond=false, everyFrame=false, lateUpdate=false, fixedUpdate=false)
     SendEventByName(eventTarget=GameObject(var "Ring"), sendEvent="DROP", delay=0, everyFrame=false)
+    SetGameObject(variable=var "Ring", gameObject=<null>, everyFrame=false)
     on CANCEL → Ring Grabbing
     on FINISHED → Take Control
   }
@@ -951,7 +967,8 @@ fsm Harpoon Dash {
   }
 
   state Hook Bounce End {
-    SetPosition2DV2(GameObject=Self, Vector=var "Enemy Pos", X=0, Y=0, Space=0, EveryFrame=false, active=true)
+    SetPosition2DV2(GameObject=Self, Vector=var "Enemy Pos", X=0, Y=0, Space=0, EveryFrame=false, active=true)  // disabled
+    MovePosition2d(gameObject=Self, vector=var "Enemy Pos", x=(unset), y=(unset), space=0, everyFrame=false)
     on FINISHED → Anim Reg
   }
 
@@ -992,6 +1009,27 @@ fsm Harpoon Dash {
     on FINISHED → Wait
   }
 
+  state Force Facing? {
+    BoolTest(boolVariable=var "Is Windy", isTrue=(none), isFalse=→"FINISHED", everyFrame=false)
+    HeroFaceDirectionInstant(Direction=var "Wind Direction", Flipped=true)
+    on FINISHED → Ring Grab
+  }
+
+  state End No Catch {
+    HeroBoxControlV2(setOnExit=Normal, heroBoxState=Normal)
+    ActivateGameObject(gameObject=var "Dash Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ListenForJump(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=(none), isNotPressed=(none), queueBool=var "Jump Queued", activeBool=(unset), stateEntryOnly=false)
+    ActivateGameObject(gameObject=var "Needle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetParent(gameObject=var "Needle", parent=var "Self", resetLocalPosition=false, resetLocalRotation=false)
+    SetScale(gameObject=var "Needle", vector=(unset), x=1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    AllowMantle()
+    SetBoolValueV2(boolVariable=var "Harpoon Dashing", boolValue=true, setOppositeOnExit=true, everyFrame=false)
+    SetBoolValue(boolVariable=var "Locked Gravity", boolValue=false, everyFrame=false)
+    HeroLockState(heroLockStates=6, mode=Remove, setOppositeOnExit=false)
+    SendEvent(eventTarget=Self, sendEvent=→"FINISHED", delay=0, everyFrame=false)
+    on FINISHED → Wall Slide?
+  }
+
   var Breaker Angle: float = 0
   var Breaker Distance: float = 0
   var Cooldown Timer: float = 0
@@ -1012,6 +1050,7 @@ fsm Harpoon Dash {
   var Enemy HP: int = 0
   var Object Layer: int = 0
   var Tink Layer: int = 0
+  var Wind Direction: int = 0
   var At Needle: bool = false
   var Hit Enemy: bool = false
   var Hit Something: bool = false
@@ -1047,6 +1086,7 @@ fsm Harpoon Dash {
   var Allowed Nail Charge: bool = false
   var Can Do Move: bool = false
   var Locked Gravity: bool = false
+  var Is Windy: bool = false
   var Object Tag: string = ""
   var Collision Point: vector2 = (0, 0)
   var Ray Origin 1: vector2 = (0, 0.85)

@@ -1,0 +1,966 @@
+# Control
+# 1 location(s):
+#   Bay_Fort_06 / Bay Fort States/Final/Bay Gull Small (5)
+
+fsm Control {
+  start Init
+  on GO UP → Go Up  // from any state
+  on ZERO HP → Death  // from any state
+  on EXTRACT → Extract Start  // from any state
+
+  state Init {
+    FindAlertRange(target=Self, storeResult=var "Unalert Range", childName="Unalert Range")
+    SetBoolValue(boolVariable=var "React To Noise", boolValue=var "Fly Away On Wake", everyFrame=false)
+    BoolFlip(boolVariable=var "React To Noise")
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stab", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    FindGameObject(objectName="Bay Gull Call Group", withTag="Summon Enemy Folder", store=var "Gull Call Folder")
+    GetParent(gameObject=Self, storeResult=var "My Call Folder")
+    BoolTest(boolVariable=var "Summon", isTrue=→"SUMMON", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Called By Friends", isTrue=→"CALL PREPARE", isFalse=(none), everyFrame=false)
+    GetDefaultTk2dClipName(gameObject=Self, storeName=var "Clip")
+    StringSwitch(stringVariable=var "Clip", compareTo=["Rest A", "Rest A Behind", "Rest B", "Ground", "Glide", "Roost", "Fly In", "Smeebug Roost", "Fly In Up"], sendEvent=[→"REST A", →"REST A", →"REST B", →"GROUND", →"GLIDE", →"ROOST", →"FLY IN", →"SMEEBUG ROOST", →"FLY IN UP"], everyFrame=false)
+    on FINISHED → Fly Aggro
+    on REST A → Rest A Type
+    on REST B → Rest B
+    on GROUND → Ground Start
+    on GLIDE → Glide Start
+    on ROOST → Roost
+    on FLY IN → Fly In Ready
+    on SUMMON → Summon Setup
+    on SMEEBUG ROOST → Smeebug Roost
+    on FLY IN UP → Fly In Ready Up
+    on CALL PREPARE → Call Ready
+  }
+
+  state Sing {
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    EnemySingControl(enemyGameObject=Self, audioPlayer=var "Audio Loop Voice", singAudioTable=gull_small_b_sing_loop (sfxdynamicpatch_assets_areabay.bundle), noThreadEffects=false, noPuppetString=false, randomSingStartTime=true, dontStopAudioOnExit=false, altThreadSpawnPoint=<null>)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Sing")
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.5, None=→"SING DURATION END", ActiveInner=(none), ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on SING DURATION END → Sing End
+    on FALL → 
+  }
+
+  state Sing End {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Sing End", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    PlayRandomAudioClipTable(Table=small_movement_shell (sfxdynamic_assets_shared.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    on FINISHED → Attack Choice
+  }
+
+  state Fly Aggro {
+    BoolTest(boolVariable=var "Summon", isTrue=→"SUMMON", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Fly Away On Wake", isTrue=→"FLY AWAY", isFalse=(none), everyFrame=true)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=(unset), oneShotClip=<null>)
+    SendMessage(gameObject=var "Audio Loop Fly", delivery=SendMessage, options=0, functionCall=RandomisePitch())
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.4, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    RandomFloat(min=7, max=10, storeResult=var "Fly Distance")
+    DistanceFly(gameObject=Self, target=var "Hero", distance=var "Fly Distance", speedMax=5, acceleration=0.35, targetsHeight=false, height=(unset), minAboveHero=3)
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ShoveFromWall(gameObject=Self, shoveForce=10, rayLength=1, checkUp=true, checkDown=true, checkLeft=true, checkRight=true, everyFrame=true)
+    on SING → Sing
+    on FINISHED → Attack Choice
+    on TOOK DAMAGE → Dmg Response
+    on SUMMON → Summon Leave
+    on FLY AWAY → Summon Leave
+  }
+
+  state Fly To Stab {
+    BoolTest(boolVariable=var "Fly Away On Wake", isTrue=→"FLY AWAY", isFalse=(none), everyFrame=true)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.4, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    DistanceFly(gameObject=Self, target=var "Hero", distance=8, speedMax=6, acceleration=0.35, targetsHeight=true, height=0, minAboveHero=(unset))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Stab Range", storeResult=var "In Attack Range", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    BoolAllTrue(boolVariables=[var "Attack Ready", var "In Attack Range"], sendEvent=→"STAB", storeResult=(unset), everyFrame=true)
+    FloatAdd(floatVariable=var "Attack Timer", add=-1, everyFrame=true, perSecond=true)
+    FloatTestToBool(float1=var "Attack Timer", float2=0, tolerance=0, equalBool=(unset), lessThanBool=var "Attack Ready", greaterThanBool=(unset), everyFrame=true)
+    FloatCompare(float1=var "Attack Timer", float2=-3, tolerance=0, equal=(none), lessThan=→"CANCEL", greaterThan=(none), everyFrame=true)
+    on SING → Sing
+    on STAB → Stab Face Hero
+    on CANCEL → Attack Choice
+    on GULL ATTACKING → Attack Stagger
+    on FLY AWAY → Summon Leave
+  }
+
+  state Attack Choice {
+    SendEvent(eventTarget=Self, sendEvent=→"STOMP", delay=0, everyFrame=false)  // disabled
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.4, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=false)
+    CheckOutOfCamera(gameObject=Self, margin=8, outsideEvent=(none), insideEvent=(none), insideBool=false, outsideBool=var "Leave If Called", everyFrame=false)
+    BoolAllTrue(boolVariables=[var "Leave If Called", var "Called By Friends"], sendEvent=→"UNCALL", storeResult=(unset), everyFrame=false)
+    CheckOutOfCamera(gameObject=Self, margin=-1, outsideEvent=(none), insideEvent=(none), insideBool=var "In Camera", outsideBool=false, everyFrame=false)
+    BoolAllTrue(boolVariables=[var "Did Normal Attack", var "In Camera"], sendEvent=(none), storeResult=var "Can Call", everyFrame=false)
+    GetUnalertTime(alertRange=var "Unalert Range", storeTime=var "Unalert Timer")
+    FloatCompare(float1=var "Unalert Timer", float2=6, tolerance=0, equal=(none), lessThan=(none), greaterThan=→"UNALERT", everyFrame=false)
+    SendRandomEventV4(events=[→"STAB", →"STOMP", →"CALL"], weights=[1, 1, 0.75], eventMax=[2, 2, 1], missedMax=[3, 3, 4], activeBool=var "Can Call")
+    SendRandomEventV4(events=[→"STAB", →"STOMP"], weights=[1, 1], eventMax=[1, 1], missedMax=[1, 1], activeBool=(unset))
+    on STAB → Start Stab Fly
+    on STOMP → Start Stomp Fly
+    on SING → Sing
+    on CALL → Do Call
+    on UNCALL → Uncall Leave
+    on UNALERT → Unalert Fly
+  }
+
+  state Fly To Stomp {
+    BoolTest(boolVariable=var "Fly Away On Wake", isTrue=→"FLY AWAY", isFalse=(none), everyFrame=true)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.3, MaxReactDelay=0.4, None=(none), ActiveInner=→"SING", ActiveOuter=(none), IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    RandomFloat(min=6.5, max=7.5, storeResult=var "Fly Distance")
+    DistanceFly(gameObject=Self, target=var "Hero", distance=var "Fly Distance", speedMax=6, acceleration=0.35, targetsHeight=true, height=7.5, minAboveHero=(unset))
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Stomp Range", storeResult=var "In Attack Range", sendEvent="", outOfRangeEvent="", everyFrame=true)
+    BoolAllTrue(boolVariables=[var "Attack Ready", var "In Attack Range"], sendEvent=→"STOMP", storeResult=(unset), everyFrame=true)
+    FloatAdd(floatVariable=var "Attack Timer", add=-1, everyFrame=true, perSecond=true)
+    FloatTestToBool(float1=var "Attack Timer", float2=0, tolerance=0, equalBool=(unset), lessThanBool=var "Attack Ready", greaterThanBool=(unset), everyFrame=true)
+    FloatCompare(float1=var "Attack Timer", float2=-3, tolerance=0, equal=(none), lessThan=→"CANCEL", greaterThan=(none), everyFrame=true)
+    on SING → Sing
+    on STOMP → Stomp Antic
+    on CANCEL → Attack Choice
+    on GULL ATTACKING → Attack Stagger
+    on FLY AWAY → Summon Leave
+  }
+
+  state Stab Antic {
+    BoolTest(boolVariable=var "Boss Dead", isTrue=→"BOSS DEATH", isFalse=(none), everyFrame=true)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    SetBoolValue(boolVariable=var "Did Normal Attack", boolValue=true, everyFrame=false)
+    AudioStopV2(gameObject=var "Audio Loop Fly", fadeTime=0, cancelOnEarlyExit=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Stab Antic")
+    SetVelocityByScale(gameObject=Self, speed=20, ySpeed=(unset), everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    Wait(time=0.83, finishEvent=→"FINISHED", realTime=false)
+    PlayAudioEvent(audioClip=crow_antic (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Stab
+    on BOSS DEATH → Summon Leave
+  }
+
+  state Stab {
+    BoolTest(boolVariable=var "Boss Dead", isTrue=→"BOSS DEATH", isFalse=(none), everyFrame=true)
+    PlayAudioEvent(audioClip=crow_dive_attack (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetVelocityByScale(gameObject=Self, speed=-25, ySpeed=0, everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Stab")
+    CheckPassedTarget(Self=Self, Target=var "Hero", IsActive=true, DefaultFacingRight=false, DistancePast=5, StoreResult=var "Passed Hero", PassedEvent=(none), NotPassedEvent=(none), EveryFrame=true)
+    SetBoolValueAtTime(BoolVariable=var "Can End", BoolValue=true, Time=0.33, SetOppositeOnStateEntry=true)
+    BoolTestMulti(boolVariables=[var "Can End", var "Passed Hero", var "Summon"], boolStates=[true, true, false], trueEvent=→"END", falseEvent=(none), storeResult=(unset), everyFrame=true)
+    ActivateGameObject(gameObject=var "Collider Stab", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    GetVelocity2d(gameObject=Self, vector=(unset), x=var "Velocity", y=(unset), space=0, everyFrame=true)
+    FloatInRange(floatVariable=var "Velocity", lowerValue=-20, upperValue=20, boolVariable=(unset), trueEvent=→"IMPACT", falseEvent=(none), everyFrame=true)
+    ActivateGameObject(gameObject=var "DashEffect Stab", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    WaitBool(boolTest=var "Summon", time=1.25, finishEvent=→"END", realTime=false)
+    on IMPACT → Stab Wall
+    on END → Stab End
+    on BOSS DEATH → Summon Leave
+    on GO UP → Stab End
+  }
+
+  state Stab End {
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Recover", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    ActivateGameObject(gameObject=var "Collider Stab", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Stab Wall {
+    SetVelocityByScale(gameObject=Self, speed=20, ySpeed=0, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Enemy Kill (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    SpawnObjectFromGlobalPool(gameObject=Nail Terrain Hit Effect (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Impact Point Stab", position=(unset), rotation=(unset), storeObject=var "")
+    PlayParticleEmitterChildren(gameObject=var "Impact Point Stab", resetTimeIfPlaying=false, stopOnStateExit=false)
+    on FINISHED → Stab End
+  }
+
+  state Stomp Antic {
+    BoolTest(boolVariable=var "Boss Dead", isTrue=→"BOSS DEATH", isFalse=(none), everyFrame=true)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    AudioStopV2(gameObject=var "Audio Loop Fly", fadeTime=0, cancelOnEarlyExit=false)
+    SetBoolValue(boolVariable=var "Did Normal Attack", boolValue=true, everyFrame=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Stomp Antic")
+    SetVelocityByScale(gameObject=Self, speed=(unset), ySpeed=15, everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    Wait(time=0.75, finishEvent=→"FINISHED", realTime=false)
+    PlayAudioEvent(audioClip=crow_antic (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Stomp
+    on BOSS DEATH → Summon Leave
+  }
+
+  state Stomp {
+    BoolTest(boolVariable=var "Boss Dead", isTrue=→"BOSS DEATH", isFalse=(none), everyFrame=true)
+    ActivateGameObject(gameObject=var "DashEffect Stomp", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetVelocityByScale(gameObject=Self, speed=0, ySpeed=-30, everyFrame=false)
+    PlayAudioEvent(audioClip=crow_dive_attack (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Stomp")
+    CheckTargetDirection(gameObject=Self, target=var "Hero", aboveEvent=(none), belowEvent=(none), rightEvent=(none), leftEvent=(none), aboveBool=var "Passed Hero", belowBool=(unset), rightBool=(unset), leftBool=(unset), selfOffsetX=0, selfOffsetY=10, reverseIfNegativeScale=false, everyFrame=true)
+    SetBoolValueAtTime(BoolVariable=var "Can End", BoolValue=true, Time=0.33, SetOppositeOnStateEntry=true)
+    BoolAllTrue(boolVariables=[var "Can End", var "Passed Hero"], sendEvent=→"END", storeResult=(unset), everyFrame=true)
+    ActivateGameObject(gameObject=var "Collider Stomp", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    GetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=var "Velocity", space=0, everyFrame=true)
+    FloatInRange(floatVariable=var "Velocity", lowerValue=-20, upperValue=20, boolVariable=(unset), trueEvent=→"IMPACT", falseEvent=(none), everyFrame=true)
+    on IMPACT → Stomp Ground
+    on END → Stomp End
+    on BOSS DEATH → Summon Leave
+    on GO UP → Stomp End
+  }
+
+  state Stomp End {
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Recover", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    ActivateGameObject(gameObject=var "Collider Stomp", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Stomp Ground {
+    SetVelocityByScale(gameObject=Self, speed=0, ySpeed=20, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Enemy Kill (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
+    SpawnObjectFromGlobalPool(gameObject=Nail Terrain Hit Effect (globalpoolprefabs_assets_all.bundle), spawnPoint=var "Impact Point Stomp", position=(unset), rotation=(unset), storeObject=var "")
+    PlayParticleEmitterChildren(gameObject=var "Impact Point Stomp", resetTimeIfPlaying=false, stopOnStateExit=false)
+    on FINISHED → Stomp End
+  }
+
+  state Rest A {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=true, ActiveBool=var "React To Noise", StoreState=None, EveryFrame=true)
+    WaitRandom(timeMin=1, timeMax=4, finishEvent=→"TURN", realTime=false)
+    on WAKE → Rest A Wake
+    on TOOK DAMAGE → Rest A Wake
+    on TURN → Rest A Turn
+    on FLY AWAY → Fly Away Pause
+  }
+
+  state Rest A Turn {
+    BoolFlip(boolVariable=var "Facing Behind")
+    BoolTest(boolVariable=var "Facing Behind", isTrue=→"BEHIND", isFalse=(none), everyFrame=false)
+    on FINISHED → Forward
+    on BEHIND → Behind
+  }
+
+  state Rest A Type {
+    RandomlyFlipScale(gameObject=Self)
+    AudioPlaySimpleV2(gameObject=var "Audio Loop GlideVoice", volume=(unset), startTime=0, oneShotClip=<null>)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=CancelSetZ())
+    SendRandomEvent(events=[(none), →"BEHIND"], weights=[1, 1], delay=0)
+    on FINISHED → Forward
+    on BEHIND → Behind
+  }
+
+  state Forward {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Rest A")
+    SetBoolValue(boolVariable=var "Facing Behind", boolValue=false, everyFrame=false)
+    Tk2dPlayFrame(gameObject=Self, frame=var "Frame")
+    on FINISHED → Rest A
+  }
+
+  state Behind {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Rest A Behind")
+    SetBoolValue(boolVariable=var "Facing Behind", boolValue=true, everyFrame=false)
+    Tk2dPlayFrame(gameObject=Self, frame=var "Frame")
+    on FINISHED → Rest A
+  }
+
+  state Rest A Wake {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    AudioStop(gameObject=var "Audio Loop GlideVoice", fadeTime=0)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Rest A Wake", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Wake To Fly
+  }
+
+  state Wake To Fly {
+    ActivateGameObject(gameObject=var "Pt Rain", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    BoolTest(boolVariable=var "Fly Away On Wake", isTrue=→"FLY AWAY", isFalse=(none), everyFrame=false)
+    SetParent(gameObject=Self, parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    PlayAudioEvent(audioClip=crow_antic (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    SetGravity2dScale(gameObject=Self, gravityScale=0)
+    CreateNoise(From=Self, LocalOrigin=(0, 0), Radius=6)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Wake To Fly", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    RandomFloat(min=25, max=40, storeResult=var "Velocity")
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=var "Velocity", everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    RandomFloat(min=0.006, max=0.0069, storeResult=var "Z Target")
+    AnimateZPositionTo(GameObject=Self, ToValue=var "Z Target", localSpace=false, time=0.25, speed=(unset), delay=(unset), easeType=21, reverse=false, finishEvent=(none), realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(1, 1, 1, 1), duration=0.2)
+    on FINISHED → Finish Z
+    on FLY AWAY → Summon Leave
+  }
+
+  state Rest B {
+    SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=CancelSetZ())
+    RandomInt(min=0, max=6, storeResult=var "Frame", inclusiveMax=false, noRepeat=false)
+    RandomlyFlipScale(gameObject=Self)
+    Tk2dPlayFrame(gameObject=Self, frame=var "Frame")
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=true, ActiveBool=var "React To Noise", StoreState=None, EveryFrame=true)
+    on WAKE → Rest B Wake
+    on TOOK DAMAGE → Rest B Wake
+    on FLY AWAY → Fly Away Pause 2
+  }
+
+  state Rest B Wake {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Rest B Wake", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    AudioStop(gameObject=var "Audio Loop GlideVoice", fadeTime=0)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Wake To Fly
+  }
+
+  state Dmg Response {
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    DistanceFly(gameObject=Self, target=var "Hero", distance=var "Fly Distance", speedMax=6, acceleration=0.35, targetsHeight=false, height=(unset), minAboveHero=3)
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Attack Choice
+  }
+
+  state Start Stab Fly {
+    RandomFloat(min=0.5, max=1.25, storeResult=var "Attack Timer")
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    on FINISHED → Fly To Stab
+  }
+
+  state Start Stomp Fly {
+    RandomFloat(min=0.5, max=0.75, storeResult=var "Attack Timer")
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    on FINISHED → Fly To Stomp
+  }
+
+  state Attack Stagger {
+    FloatClamp(floatVariable=var "Attack Ready Time", minValue=-10, maxValue=0.25, everyFrame=false)
+    GotoPreviousState()
+  }
+
+  state Ground Idle {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Ground")
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    WaitRandom(timeMin=1, timeMax=4, finishEvent=→"HOP", realTime=false)  // disabled
+    on WAKE → Ground Wake
+    on TOOK DAMAGE → Ground Wake
+    on HOP → Hop Turn?
+  }
+
+  state Ground Wake {
+    AudioStop(gameObject=var "Audio Loop GlideVoice", fadeTime=0)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Ground Antic Q", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    GetParent(gameObject=Self, storeResult=var "Parent")
+    SendEventByName(eventTarget=GameObject(var "Parent"), sendEvent="GULL WAKE", delay=0, everyFrame=false)
+    FindNamedChild(gameObject=Self, storeResult=var "Pt Rain")
+    ActivateGameObject(gameObject=var "Pt Rain", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    BoolFlip(boolVariable=var "Off Plane")
+    ActivateGameObject(gameObject=var "Collider Idle", activate=var "Off Plane", recursive=false, resetOnExit=false, everyFrame=false)
+    on FINISHED → Wake To Fly
+  }
+
+  state Ground Start {
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Idle X", y=(unset), space=0, everyFrame=false)
+    SetGravity2dScale(gameObject=Self, gravityScale=1)
+    RandomInt(min=0, max=6, storeResult=var "Frame", inclusiveMax=false, noRepeat=false)
+    Tk2dPlayFrame(gameObject=Self, frame=var "Frame")
+    on FINISHED → Off Plane?
+  }
+
+  state Hop Turn? {
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Self X", y=(unset), space=0, everyFrame=false)
+    FloatOperator(float1=var "Self X", float2=var "Idle X", operation=Subtract, storeResult=var "Home Offset", everyFrame=false)
+    FloatCompare(float1=var "Home Offset", float2=2, tolerance=0, equal=(none), lessThan=(none), greaterThan=→"L", everyFrame=false)
+    FloatCompare(float1=var "Home Offset", float2=-2, tolerance=0, equal=(none), lessThan=→"R", greaterThan=(none), everyFrame=false)
+    SendRandomEventV4(events=[→"L", →"R"], weights=[1, 1], eventMax=[3, 3], missedMax=[3, 3], activeBool=(unset))
+    on L → Hop L
+    on R → Hop R
+  }
+
+  state Hop L {
+    SetScale(gameObject=Self, vector=(unset), x=1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    on FINISHED → Hop Antic
+  }
+
+  state Hop Antic {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Short Hop", animationTriggerEvent=→"FINISHED", animationCompleteEvent=(none))
+    on TOOK DAMAGE → Ground Wake
+    on WAKE → Ground Wake
+    on FINISHED → Hop Launch
+  }
+
+  state Hop R {
+    SetScale(gameObject=Self, vector=(unset), x=-1, y=(unset), z=(unset), everyFrame=false, lateUpdate=false)
+    on FINISHED → Hop Antic
+  }
+
+  state Hop Air {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    CheckIsCharacterGrounded(Target=Self, RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    on TOOK DAMAGE → Wake To Fly
+    on WAKE → Wake To Fly
+    on LAND → Hop Land
+  }
+
+  state Hop Launch {
+    NextFrameEvent(sendEvent=→"FINISHED")
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    RandomFloat(min=9, max=12, storeResult=var "Velocity")
+    SetVelocityByScale(gameObject=Self, speed=-4, ySpeed=var "Velocity", everyFrame=false)
+    on TOOK DAMAGE → Ground Wake
+    on WAKE → Ground Wake
+    on FINISHED → Hop Air
+  }
+
+  state Hop Land {
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Land", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on TOOK DAMAGE → Ground Wake
+    on WAKE → Ground Wake
+    on FINISHED → Ground Idle
+  }
+
+  state Go Up {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=8, everyFrame=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Glide Start {
+    AudioPlaySimpleV2(gameObject=var "Audio Loop GlideVoice", volume=(unset), startTime=0, oneShotClip=<null>)
+    SetScale(gameObject=var "Wake Range Obj", vector=(unset), x=0.8, y=0.8, z=(unset), everyFrame=false, lateUpdate=false)
+    SetParent(gameObject=var "Glide Point A", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    SetParent(gameObject=var "Glide Point B", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    SendEventByName(eventTarget=GameObject(Self), sendEvent="GLIDE START", delay=0, everyFrame=false)
+    SendRandomEvent(events=[→"POINT A", →"POINT B"], weights=[0.5, 0.5], delay=0)
+    on POINT A → Point A
+    on POINT B → Point B
+  }
+
+  state Point A {
+    FaceObjectV2(objectA=Self, objectB=var "Glide Point A", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="TurnToGlide")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    AccelerateToXByScale(gameObject=Self, accelerationFactor=0.2, targetSpeed=var "Glide Speed")
+    CheckPassedTarget(Self=Self, Target=var "Glide Point A", IsActive=true, DefaultFacingRight=false, DistancePast=0, StoreResult=(unset), PassedEvent=→"TURN", NotPassedEvent=(none), EveryFrame=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on TURN → Point B
+    on WAKE → Glide Startle Pause
+    on TOOK DAMAGE → Glide Startle Pause
+  }
+
+  state Point B {
+    FaceObjectV2(objectA=Self, objectB=var "Glide Point B", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="TurnToGlide")
+    Tk2dPlayFrame(gameObject=Self, frame=0)
+    AccelerateToXByScale(gameObject=Self, accelerationFactor=0.2, targetSpeed=var "Glide Speed")
+    CheckPassedTarget(Self=Self, Target=var "Glide Point B", IsActive=true, DefaultFacingRight=false, DistancePast=0, StoreResult=(unset), PassedEvent=→"TURN", NotPassedEvent=(none), EveryFrame=true)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0, MaxReactDelay=0, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    on TURN → Point A
+    on WAKE → Glide Startle Pause
+    on TOOK DAMAGE → Glide Startle Pause
+  }
+
+  state Glide Startle Pause {
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    AccelerateToXByScale(gameObject=Self, accelerationFactor=0.2, targetSpeed=var "Glide Speed")
+    on FINISHED → Glide Startle
+  }
+
+  state Glide Startle {
+    AudioStop(gameObject=var "Audio Loop GlideVoice", fadeTime=0)
+    PlayAudioEvent(audioClip=crow_antic (sfxstatic_assets_areagreymoor.bundle), pitchMin=0.85, pitchMax=1.15, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    CreateNoise(From=Self, LocalOrigin=(0, 0), Radius=8)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Wake To Fly", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    RandomFloat(min=25, max=40, storeResult=var "Velocity")  // disabled
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=10, everyFrame=false)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Finish Z {
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Z Target", space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Roost {
+    AudioPlaySimpleV2(gameObject=var "Audio Loop GlideVoice", volume=(unset), startTime=0, oneShotClip=<null>)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelSetZ())
+    on WAKE → Ground Wake
+    on TOOK DAMAGE → Ground Wake
+  }
+
+  state Fly In Ready {
+    SetMeshRenderer(gameObject=Self, active=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    Tk2dSpriteSetColor(gameObject=Self, color=(0, 0, 0, 1), everyframe=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Ambush Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    RandomFloat(min=0, max=0.5, storeResult=var "Wait Time")
+    WaitBool(boolTest=var "Summon", time=var "Wait Time", finishEvent=→"WAKE", realTime=false)
+    on BATTLE START → Fly In
+    on WAKE → Fly In
+    on GULL WAKE → Gull Wake Pause
+  }
+
+  state Fly In {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly In")
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    PlayRandomAudioClipTable(Table=crow_flap (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Translate(gameObject=Self, vector=(unset), x=(unset), y=10, z=-15, space=0, perSecond=false, everyFrame=false, lateUpdate=false, fixedUpdate=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    SetMeshRenderer(gameObject=Self, active=true)
+    AnimatePositionBy(gameObject=Self, shiftBy=(0, -10, 15), time=0.75, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(1, 1, 1, 1), duration=0.55)
+    AudioPlaySimple(gameObject=Self, volume=1, oneShotClip=<null>)
+    on NEXT → Activate
+  }
+
+  state Activate {
+    SetCollider(gameObject=Self, active=true, resetOnExit=false)
+    Tk2dSpriteSetColor(gameObject=Self, color=(1, 1, 1, 1), everyframe=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=false)
+    BoolTest(boolVariable=var "Summon", isTrue=→"SUMMON", isFalse=(none), everyFrame=false)
+    on FINISHED → Fly Aggro
+    on SUMMON → Fly Summoned
+  }
+
+  state Gull Wake Pause {
+    WaitRandom(timeMin=0.3, timeMax=0.4, finishEvent=(none), realTime=false)
+    on FINISHED → Fly In
+  }
+
+  state Summon Setup {
+    SetSpecialDeath(target=Self, hasSpecialDeath=true)
+    ActivateGameObject(gameObject=Bay Fort States/Final/Bay Gull Small (5)/Wake Range, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    AddHP(target=Self, amount=0, healToMax=true)
+    RandomFloat(min=0.006, max=0.007, storeResult=var "Z Target")
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Z Target", space=0, everyFrame=false, lateUpdate=false)
+    on FINISHED → Fly In Ready
+  }
+
+  state Fly Summoned {
+    BoolTest(boolVariable=var "Boss Dead", isTrue=→"BOSS DEATH", isFalse=(none), everyFrame=true)
+    AudioPlaySimple(gameObject=var "Audio Loop Fly", volume=(unset), oneShotClip=<null>)
+    SendMessage(gameObject=var "Audio Loop Fly", delivery=SendMessage, options=0, functionCall=RandomisePitch())
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", resetFrame=true, everyFrame=true, pauseBetweenTurns=0.5)
+    IdleBuzzV3(gameObject=Self, waitMin=0.75, waitMax=1.5, speedMax=4, accelerationMin=100, accelerationMax=100, roamingRangeX=0.25, roamingRangeY=0.25, manualStartPos=(unset))
+    Wait(time=0.1, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Summon Attack
+    on TOOK DAMAGE → Summon Attack
+    on BOSS DEATH → Summon Leave
+  }
+
+  state Summon Attack {
+    BoolTest(boolVariable=var "Do Stomp", isTrue=→"STOMP", isFalse=→"STAB", everyFrame=false)
+    SendEvent(eventTarget=Self, sendEvent=→"STOMP", delay=0, everyFrame=false)  // disabled
+    on STOMP → Stomp Antic
+    on STAB → Stab Antic
+  }
+
+  state Summon Leave {
+    CreateNoise(From=Self, LocalOrigin=(0, 0), Radius=8)
+    AudioStopV2(gameObject=Self, fadeTime=0, cancelOnEarlyExit=false)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    PlayRandomAudioClipTable(Table=crow_fly_away (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CheckSceneName(sceneName="Bay_Fort_12", equalEvent=→"FORCE FG", notEqualEvent=(none))
+    GetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Pos Z", space=0, everyFrame=false)
+    FloatTestToBool(float1=var "Pos Z", float2=0.01, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "In BG", everyFrame=false)
+    FloatTestToBool(float1=var "Pos Z", float2=0.01, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "In BG", everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "In BG", floatVariable=var "Z Target", falseValue=-15, trueValue=15, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Tween Time", falseValue=0.3, trueValue=0.5, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Colour Time", falseValue=0.15, trueValue=0.4, everyFrame=false)
+    SetVector3XYZ(vector3Variable=var "Shift Vector", vector3Value=(unset), x=0, y=10, z=var "Z Target", everyFrame=false)
+    AnimatePositionBy(gameObject=Self, shiftBy=var "Shift Vector", time=var "Tween Time", speed=(unset), delay=(unset), easeType=12, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(0, 0, 0, 1), duration=var "Colour Time")
+    on FINISHED → Recycle
+    on FORCE FG → FG Fly Away
+  }
+
+  state Recycle {
+    BoolTest(boolVariable=var "Fly Away On Wake", isTrue=→"FLY AWAY", isFalse=(none), everyFrame=false)
+    RecycleSelf()
+    on FLY AWAY → Deactivate
+  }
+
+  state Stab Face Hero {
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    on FINISHED → Stab Antic
+  }
+
+  state Death {
+    AudioStop(gameObject=var "Audio Loop Fly", fadeTime=0)
+    BoolTest(boolVariable=var "Summon", isTrue=→"SUMMON", isFalse=(none), everyFrame=false)
+    BoolTest(boolVariable=var "Called By Friends", isTrue=→"UNCALL", isFalse=(none), everyFrame=false)
+    on SUMMON → Death Recycle
+    on UNCALL → Uncall Death
+  }
+
+  state Death Recycle {
+    EnemyDeathEffectsRegular+SimulateDeathV2(Target=Self, ForceEmitIfCorpseNotRecyclable=false)
+    on FINISHED → Recycle
+  }
+
+  state Deactivate {
+    ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+  }
+
+  state Fly Away Pause {
+    WaitRandom(timeMin=0, timeMax=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Rest A Wake
+  }
+
+  state Fly Away Pause 2 {
+    WaitRandom(timeMin=0, timeMax=0.4, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Rest B Wake
+  }
+
+  state Off Plane? {
+    ActivateGameObject(gameObject=var "Collider Idle", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    GetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Pos Z", space=0, everyFrame=false)
+    FloatInRange(floatVariable=var "Pos Z", lowerValue=0, upperValue=0.01, boolVariable=(unset), trueEvent=→"FINISHED", falseEvent=(none), everyFrame=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelSetZ())
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    SetGravity2dScale(gameObject=Self, gravityScale=0)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Off Plane", boolValue=true, everyFrame=false)
+    on FINISHED → Ground Idle
+  }
+
+  state Smeebug Roost {
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Wake Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    CheckHeroPerformanceRegion(Target=Self, MinReactDelay=0.1, MaxReactDelay=0.2, None=(none), ActiveInner=(none), ActiveOuter=→"WAKE", IgnoreNeedolinRange=false, useActiveBool=false, ActiveBool=(unset), StoreState=None, EveryFrame=true)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelSetZ())
+    SetBoolValue(boolVariable=var "Fly Away On Wake", boolValue=true, everyFrame=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on WAKE → Smeebug Roost Wake
+    on TOOK DAMAGE → Smeebug Roost Wake
+  }
+
+  state Smeebug Roost Wake {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    PlayRandomAudioClipTable(Table=crow_fly_away (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    GetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Pos Z", space=0, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Tween Time", falseValue=0.3, trueValue=0.6, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Colour Time", falseValue=0.15, trueValue=0.4, everyFrame=false)
+    SetVector3XYZ(vector3Variable=var "Shift Vector", vector3Value=(unset), x=0, y=10, z=-15, everyFrame=false)
+    AnimatePositionBy(gameObject=Self, shiftBy=var "Shift Vector", time=var "Tween Time", speed=(unset), delay=(unset), easeType=12, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(0, 0, 0, 1), duration=var "Colour Time")
+    AudioStopV2(gameObject=Self, fadeTime=0, cancelOnEarlyExit=false)
+    SetPlayerDataBool(boolName="smeebugGullLeft", value=true)
+    on FINISHED → Deactivate
+  }
+
+  state Fly In Ready Up {
+    SetMeshRenderer(gameObject=Self, active=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    Tk2dSpriteSetColor(gameObject=Self, color=(0, 0, 0, 0), everyframe=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Ambush Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    RandomFloat(min=0, max=0.5, storeResult=var "Wait Time")
+    WaitBool(boolTest=var "Summon", time=var "Wait Time", finishEvent=→"WAKE", realTime=false)
+    on BATTLE START → Gull Wake Pause Up
+    on WAKE → Gull Wake Pause Up
+    on GULL WAKE → Gull Wake Pause Up
+  }
+
+  state Fly In Up {
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly In")
+    PlayRandomAudioClipTable(Table=crow_flap (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Translate(gameObject=Self, vector=(unset), x=(unset), y=-10, z=10, space=0, perSecond=false, everyFrame=false, lateUpdate=false, fixedUpdate=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    SetMeshRenderer(gameObject=Self, active=true)
+    AnimatePositionBy(gameObject=Self, shiftBy=(0, 10, -10), time=0.75, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(1, 1, 1, 1), duration=0.55)
+    AudioPlaySimple(gameObject=Self, volume=1, oneShotClip=<null>)
+    on NEXT → Activate
+  }
+
+  state Gull Wake Pause Up {
+    WaitRandom(timeMin=0.5, timeMax=1, finishEvent=(none), realTime=false)
+    on FINISHED → Fly In Up
+  }
+
+  state Uncall Death {
+    EnemyDeathEffectsRegular+SimulateDeathV2(Target=Self, ForceEmitIfCorpseNotRecyclable=false)
+    AudioStopV2(gameObject=Self, fadeTime=0, cancelOnEarlyExit=false)
+    on FINISHED → Call Ready
+  }
+
+  state Call Ready {
+    SetMeshRenderer(gameObject=Self, active=false)
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    Tk2dSpriteSetColor(gameObject=Self, color=(0, 0, 0, 1), everyframe=false)
+    SetIsKinematic2d(gameObject=Self, isKinematic=true)
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=0, space=0, everyFrame=false, lateUpdate=false)
+    SetBoolValue(boolVariable=var "Did Normal Attack", boolValue=false, everyFrame=false)
+    AddHP(target=Self, amount=0, healToMax=true)
+    SetParent(gameObject=Self, parent=var "My Call Folder", resetLocalPosition=false, resetLocalRotation=false)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stab", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stomp", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on CALL → Call Pause
+  }
+
+  state Call In {
+    SendEventToRegister(eventName="CALL COOLDOWN")
+    SetParent(gameObject=Self, parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    on FINISHED → Fly In
+  }
+
+  state Do Call {
+    GameObjectIsNull(gameObject=var "Gull Call Folder", isNull=→"CANCEL", isNotNull=(none), storeResult=(unset), everyFrame=false)
+    GetRandomChild(gameObject=var "Gull Call Folder", storeResult=var "Called Gull")
+    GameObjectIsNull(gameObject=var "Called Gull", isNull=→"FINISHED", isNotNull=(none), storeResult=(unset), everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Called Gull"), sendEvent="CALL", delay=0, everyFrame=false)
+    on FINISHED → Call
+    on CANCEL → Attack Choice
+  }
+
+  state Call {
+    AudioStopV2(gameObject=var "Audio Loop Fly", fadeTime=0, cancelOnEarlyExit=false)
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    FaceObjectV2(objectA=Self, objectB=var "Hero", spriteFacesRight=false, playNewAnimation=false, newAnimationClip="", resetFrame=false, everyFrame=false, pauseBetweenTurns=0.5)
+    DecelerateV2(gameObject=Self, deceleration=0.9, brakeOnExit=false)
+    SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=10, everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Call", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    CreateNoise(From=Self, LocalOrigin=(0, 0), Radius=4)
+    PlayParticleEmitterChildren(gameObject=var "Gull_roar_small Variant", resetTimeIfPlaying=false, stopOnStateExit=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state Call Pause {
+    Wait(time=0.75, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Start Call Attempt
+    on CALL COOLDOWN → Call Cooldown
+  }
+
+  state Check Validity {
+    SetBoolValue(boolVariable=var "Can Spawn Above", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Can Spawn Above L", boolValue=false, everyFrame=false)
+    SetBoolValue(boolVariable=var "Can Spawn Above R", boolValue=false, everyFrame=false)
+    RayCast2dV2(fromGameObject=var "Hero", fromPosition=(unset), direction=(0, 1), space=0, distance=7, minDepth=(unset), maxDepth=(unset), hitEvent=→"CANCEL", noHitEvent=(none), storeDidHit=(unset), storeHitObject=var "", storeHitPoint=(unset), storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=0, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    SetBoolValue(boolVariable=var "Can Spawn Above", boolValue=true, everyFrame=false)
+    RayCast2dV2(fromGameObject=var "Hero", fromPosition=(0, 6.5), direction=(-1, 0), space=0, distance=5, minDepth=(unset), maxDepth=(unset), hitEvent=→"CANCEL", noHitEvent=(none), storeDidHit=var "Can Spawn Above L", storeHitObject=var "", storeHitPoint=(unset), storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=0, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    RayCast2dV2(fromGameObject=var "Hero", fromPosition=(0, 6.5), direction=(1, 0), space=0, distance=5, minDepth=(unset), maxDepth=(unset), hitEvent=→"CANCEL", noHitEvent=(none), storeDidHit=var "Can Spawn Above R", storeHitObject=var "", storeHitPoint=(unset), storeHitNormal=(unset), storeHitDistance=(unset), storeDistance=(unset), repeatInterval=0, layerMask=[Terrain(8)], invertMask=false, ignoreTriggers=false, debugColor=(1, 0.92156863, 0.015686275, 1), debug=false)
+    BoolFlip(boolVariable=var "Can Spawn Above L")
+    BoolFlip(boolVariable=var "Can Spawn Above R")
+    BoolNoneTrue(boolVariables=[var "Can Spawn Above L", var "Can Spawn Above R"], sendEvent=→"SPAWN ABOVE", storeResult=(unset), everyFrame=false)
+    SendRandomEvent(events=[→"SPAWN ABOVE L", →"SPAWN ABOVE R"], weights=[1, 1], delay=0)
+    on CANCEL → Recheck
+    on SPAWN ABOVE → Spawn Above
+    on SPAWN ABOVE L → Spawn Above L
+    on SPAWN ABOVE R → Spawn Above R
+  }
+
+  state Start Call Attempt {
+    SetFloatValue(floatVariable=var "Call Attempt Timer", floatValue=0.75, everyFrame=false)
+    on FINISHED → Check Validity
+  }
+
+  state Recheck {
+    FloatCompare(float1=var "Call Attempt Timer", float2=0, tolerance=0, equal=→"CANCEL", lessThan=→"CANCEL", greaterThan=(none), everyFrame=false)
+    FloatAdd(floatVariable=var "Call Attempt Timer", add=-1, everyFrame=true, perSecond=true)
+    Wait(time=0.05, finishEvent=(none), realTime=false)
+    on CANCEL → Call Ready
+    on FINISHED → Check Validity
+    on CALL COOLDOWN → Call Cooldown
+  }
+
+  state Spawn Above {
+    SetPositionToObject2D(gameObject=Self, targetObject=var "Hero", xOffset=(unset), yOffset=6.5, everyFrame=false)
+    on FINISHED → Call In
+  }
+
+  state Spawn Above L {
+    BoolTest(boolVariable=var "Can Spawn Above L", isTrue=(none), isFalse=→"SPAWN ABOVE R", everyFrame=false)
+    SetPositionToObject2D(gameObject=Self, targetObject=var "Hero", xOffset=-4.5, yOffset=6.5, everyFrame=false)
+    on FINISHED → Call In
+    on SPAWN ABOVE R → Spawn Above R
+  }
+
+  state Spawn Above R {
+    BoolTest(boolVariable=var "Can Spawn Above R", isTrue=(none), isFalse=→"SPAWN ABOVE L", everyFrame=false)
+    SetPositionToObject2D(gameObject=Self, targetObject=var "Hero", xOffset=4.5, yOffset=6.5, everyFrame=false)
+    on FINISHED → Call In
+    on SPAWN ABOVE L → Spawn Above L
+  }
+
+  state Call Cooldown {
+    Wait(time=3, finishEvent=(none), realTime=false)
+    on FINISHED → Call Ready
+  }
+
+  state Uncall Leave {
+    PlayRandomAudioClipTable(Table=crow_fly_away (sfxdynamicpatch_assets_areabay.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    SetCollider(gameObject=Self, active=false, resetOnExit=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    GetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=var "Pos Z", space=0, everyFrame=false)
+    FloatTestToBool(float1=var "Pos Z", float2=0.01, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "In BG", everyFrame=false)
+    FloatTestToBool(float1=var "Pos Z", float2=0.01, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "In BG", everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "In BG", floatVariable=var "Z Target", falseValue=-15, trueValue=15, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Tween Time", falseValue=0.3, trueValue=0.6, everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Fly Away On Wake", floatVariable=var "Colour Time", falseValue=0.15, trueValue=0.4, everyFrame=false)
+    SetVector3XYZ(vector3Variable=var "Shift Vector", vector3Value=(unset), x=0, y=10, z=var "Z Target", everyFrame=false)
+    AnimatePositionBy(gameObject=Self, shiftBy=var "Shift Vector", time=var "Tween Time", speed=(unset), delay=(unset), easeType=12, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(0, 0, 0, 1), duration=var "Colour Time")
+    AudioStopV2(gameObject=Self, fadeTime=0, cancelOnEarlyExit=false)
+    on FINISHED → Call Ready
+  }
+
+  state Unalert Fly {
+    BoolTest(boolVariable=var "Called By Friends", isTrue=→"UNCALL", isFalse=(none), everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Fly")
+    IdleBuzzV2(gameObject=Self, waitMin=0.5, waitMax=1, speedMax=2.5, accelerationMax=15, roamingRangeX=2, roamingRangeY=0.5, manualStartPos=(unset))
+    FaceDirection(gameObject=Self, spriteFacesRight=false, playNewAnimation=true, newAnimationClip="TurnToFly", everyFrame=true, pauseBetweenTurns=true, pauseTime=0.5)
+    ShoveFromWall(gameObject=Self, shoveForce=10, rayLength=2, checkUp=true, checkDown=true, checkLeft=true, checkRight=true, everyFrame=true)
+    ActivateGameObject(gameObject=var "Alert Range Obj", activate=true, recursive=false, resetOnExit=true, everyFrame=false)
+    CheckAlertRangeByName(eventTarget=Self, alertRangeName="Alert Range", storeResult=false, sendEvent="WAKE", outOfRangeEvent="", everyFrame=true)
+    on WAKE → Fly Aggro
+    on UNCALL → Uncall Leave
+    on TOOK DAMAGE → Fly Aggro
+  }
+
+  state Do Extract {
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=true)
+    AnimateRigidBody2DPositionToV2(GameObject=var "Hero", ToValue=(unset), ToX=var "Hero X", ToY=var "Hero Y", time=0.2, speed=(unset), delay=(unset), easeType=13, reverse=false, finishEvent=(none), realTime=false)
+    ActivateGameObject(gameObject=var "Collider Idle", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stab", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    ActivateGameObject(gameObject=var "Collider Stomp", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    on EXTRACT FINISH → Extract Kill
+    on HERO DAMAGED → Unextract
+  }
+
+  state Extract Kill {
+    EnemyDeathEffectsRegular+SimulateDeath(target=Self)
+    ActivateGameObject(gameObject=var "Extract Corpse", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    SetParent(gameObject=var "Extract Corpse", parent=<null>, resetLocalPosition=false, resetLocalRotation=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetDead())
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    ActivateGameObject(gameObject=Self, activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+  }
+
+  state Extract Start {
+    AudioPlayRandomVoiceFromTableV2(gameObject=var "Audio Loop Voice", audioClipTable=gull_small_b_attack (sfxdynamicpatch_assets_areabay.bundle), pitchOffset=0, stopPreviousSound=true, forcePlay=false)
+    SetVelocity2d(gameObject=Self, vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Sing")
+    SetDamageHero(Target=Self, Enabled=false)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=FlashingBluebloodExtract())
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetIsLifebloodHealing(false))
+    GetPosition2d(gameObject=var "Hero", vector_2d=(unset), x=var "Hero X", y=var "Hero Y", space=0, everyFrame=false)
+    GetPosition2d(gameObject=Self, vector_2d=(unset), x=var "Self X", y=(unset), space=0, everyFrame=false)
+    SetPosition(gameObject=Self, vector=(unset), x=(unset), y=(unset), z=0.003, space=0, everyFrame=false, lateUpdate=false)
+    GetScale(gameObject=var "Hero", vector=(unset), xScale=var "Hero X Scale", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
+    FloatTestToBool(float1=var "Hero X Scale", float2=0, tolerance=0, equalBool=(unset), lessThanBool=(unset), greaterThanBool=var "Hero Is R", everyFrame=false)
+    ConvertBoolToFloat(boolVariable=var "Hero Is R", floatVariable=var "Hero Offset", falseValue=-3, trueValue=3, everyFrame=false)
+    FloatOperator(float1=var "Self X", float2=var "Hero Offset", operation=Add, storeResult=var "Hero X", everyFrame=false)
+    FloatAdd(floatVariable=var "Hero Y", add=1, everyFrame=false, perSecond=false)
+    on FINISHED → Do Extract
+  }
+
+  state Unextract {
+    SetDamageHero(Target=Self, Enabled=true)
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=SetIsLifebloodHealing(true))
+    SendMessage(gameObject=Self, delivery=SendMessage, options=0, functionCall=CancelFlash())
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    on FINISHED → Fly Aggro
+  }
+
+  state FG Fly Away {
+    AnimatePositionBy(gameObject=Self, shiftBy=(0, 12, -15), time=0.4, speed=(unset), delay=(unset), easeType=12, reverse=false, finishEvent=→"NEXT", realTime=false)
+    Tk2dSpriteTweenColor(gameObject=Self, color=(0, 0, 0, 1), duration=0.25)
+    on FINISHED → Recycle
+  }
+
+  var Called By Friends: bool = false
+  var Summon: bool = false
+
+  var Attack Ready Time: float = 0
+  var Velocity: float = 0
+  var Fly Distance: float = 0
+  var Attack Timer: float = 0
+  var Idle X: float = 0
+  var Self X: float = 0
+  var Home Offset: float = 0
+  var Glide Speed: float = -6
+  var Z Target: float = 0
+  var Wait Time: float = 0
+  var Pos Z: float = 0
+  var Tween Time: float = 0
+  var Colour Time: float = 0
+  var Call Attempt Timer: float = 0
+  var Unalert Timer: float = 0
+  var Hero Offset: float = 0
+  var Hero X: float = 0
+  var Hero X Scale: float = 0
+  var Hero Y: float = 0
+  var Frame: int = 0
+  var Attack Ready: bool = false
+  var Can Call: bool = false
+  var Can End: bool = false
+  var Can Spawn Above: bool = false
+  var Can Spawn Above L: bool = false
+  var Can Spawn Above R: bool = false
+  var Did Normal Attack: bool = false
+  var Do Stomp: bool = false
+  var Facing Behind: bool = false
+  var Fly Away On Wake: bool = false
+  var In Attack Range: bool = false
+  var In BG: bool = false
+  var In Camera: bool = false
+  var Passed Hero: bool = false
+  var React To Noise: bool = false
+  var Leave If Called: bool = false
+  var Boss Dead: bool = false
+  var In View: bool = false
+  var Off Plane: bool = false
+  var Hero Is R: bool = false
+  var Clip: string = ""
+  var Shift Vector: vector3 = (0, 0, 0)
+  var Audio Loop Fly: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Audio Loop Fly
+  var Audio Loop Voice: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Audio Loop Voice
+  var Called Gull: gameObject = <null>
+  var Collider Idle: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Collider Idle
+  var Collider Stab: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Collider Stab
+  var Collider Stomp: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Collider Stomp
+  var DashEffect Stab: gameObject = Bay Fort States/Final/Bay Gull Small (5)/DashEffect Stab
+  var DashEffect Stomp: gameObject = Bay Fort States/Final/Bay Gull Small (5)/DashEffect Stomp
+  var Glide Point A: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Glide Point A
+  var Glide Point B: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Glide Point B
+  var Gull Call Folder: gameObject = <null>
+  var Impact Point Stab: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Impact Point Stab
+  var Impact Point Stomp: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Impact Point Stomp
+  var My Call Folder: gameObject = <null>
+  var Parent: gameObject = <null>
+  var Pt Rain: gameObject = <null>
+  var Wake Range Obj: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Wake Range
+  var Alert Range Obj: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Alert Range
+  var Gull_roar_small Variant: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Gull_roar_small Variant
+  var Audio Loop GlideVoice: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Audio Loop GlideVoice
+  var Audio Loop Sing: gameObject = <null>
+  var Extract Corpse: gameObject = Bay Fort States/Final/Bay Gull Small (5)/Extract Corpse
+  var Unalert Range: object = <null>
+}

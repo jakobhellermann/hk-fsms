@@ -39,6 +39,7 @@ fsm Sprint {
     FindChild(gameObject=Self, childName="Attacks/Toolmaster/Dash Stab", storeResult=var "Toolmaster Drill Stab")
     FindChild(gameObject=Self, childName="Attacks/Toolmaster/Dash Stab Charged", storeResult=var "Toolmaster Drill Stab Charged")
     FindChild(gameObject=Self, childName="Attacks/Shaman/DashSlash", storeResult=var "Shaman Dash Slash")
+    FindChild(gameObject=Self, childName="Attacks/Seafarer/Dash Stab", storeResult=var "SF Dash Slash")
     FindChild(gameObject=Self, childName="Effects/Wanderer DashCombo Burst", storeResult=var "Wanderer DashCombo Burst")
     FindChild(gameObject=Self, childName="Attacks/Witch/Dash Stab Parent/Dash Stab 2", storeResult=var "Witch DashSlashFinal")
     FindChild(gameObject=Self, childName="Attacks/Witch/Followup Slash", storeResult=var "Followup Slash")
@@ -187,6 +188,7 @@ fsm Sprint {
   }
 
   state Regain Control Normal {
+    HeroControllerMethods(method=RegainControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=StartAnimationControl())
     on FINISHED → Regain Control Shared
   }
@@ -199,6 +201,8 @@ fsm Sprint {
     SetBoolValue(boolVariable=var "Entered Sprinting", boolValue=false, everyFrame=false)
     Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Sprint Turn", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     HeroControllerMethods(method=FlipSprite, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
+    GetScale(gameObject=Self, vector=(unset), xScale=var "X Scale", yScale=(unset), zScale=(unset), space=0, everyFrame=false)
+    FloatOperator(float1=var "Sprint Speed", float2=var "X Scale", operation=Multiply, storeResult=var "Sprint Speed Crt", everyFrame=false)
     DecelerateXY(gameObject=Self, decelerationX=0.9, decelerationY=(unset), brakeOnExit=false)
     FloatAdd(floatVariable=var "Attack Cooldown", add=-1, everyFrame=true, perSecond=true)
     FloatClamp(floatVariable=var "Attack Cooldown", minValue=0, maxValue=10, everyFrame=true)
@@ -837,6 +841,8 @@ fsm Sprint {
     CheckIfCrestEquipped(Crest=Warrior (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"WARRIOR", falseEvent=(none), storeValue=(unset))
     CheckIfCrestEquipped(Crest=Toolmaster (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"TOOLMASTER", falseEvent=(none), storeValue=(unset))
     CheckIfCrestEquipped(Crest=Spell (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"SHAMAN", falseEvent=(none), storeValue=(unset))
+    CheckIfCrestEquipped(Crest=Seafarer (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"SEAFARER", falseEvent=(none), storeValue=(unset))
+    CheckIfCrestEquipped(Crest=Seafarer_v2 (dataassets_assets_assets/dataassets/tools/crestitems.bundle), trueEvent=→"SEAFARER", falseEvent=(none), storeValue=(unset))
     SetIntValue(intVariable=var "Attack Step", intValue=1, everyFrame=false)
     IntCompare(integer1=var "Attack Steps", integer2=1, equal=→"SINGLE", lessThan=→"SINGLE", greaterThan=→"MULTIPLE", everyFrame=false)
     on SINGLE → Set Attack Single
@@ -846,6 +852,7 @@ fsm Sprint {
     on WARRIOR → Warrior Antic
     on SHAMAN → Shaman Antic
     on TOOLMASTER → Drill Charge Start
+    on SEAFARER → SF Antic
   }
 
   state Set Attack Single {
@@ -1159,15 +1166,17 @@ fsm Sprint {
   state Warrior Antic {
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Antic")
     Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
-    SetVelocity2d(gameObject=Self, vector=(unset), x=0, y=(unset), everyFrame=false)  // disabled
-    PlayAudioEvent(audioClip=hornet_beast_dash_attack_foley (sfxstatic_assets_shared.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=bone_hunter_jump_back (sfxstatic_assets_areaant.bundle), pitchMin=1.2, pitchMax=1.2, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=hornet_edge_grab_up (herosfxstatic_assets_all.bundle), pitchMin=1.2, pitchMax=1.2, volume=0.7, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     on FINISHED → Warrior Leap
   }
 
   state Warrior Leap {
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Leap")
+    SpawnObjectFromGlobalPool(gameObject=Soft Land Effect Silent Variant (localpoolprefabspatch_assets_shared.bundle), spawnPoint=var "Self", position=(unset), rotation=(unset), storeObject=var "")
     Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     SetVelocityByScale(gameObject=Self, speed=-20, ySpeed=18, everyFrame=false)
+    SetHeroCState(VariableName="onGround", Value=false, EveryFrame=false, SetOppositeOnExit=false)
     UmbrellaMotionXV2(gameObject=Self, accelerationFactor=1.5, decelerationFactor=0, maxSpeed=20, active=var "Can Drift")
     SetBoolValueAtTime(BoolVariable=var "Can Drift", BoolValue=true, Time=0.05, SetOppositeOnStateEntry=true)
     GetVelocity2d(gameObject=Self, vector=(unset), x=var "Speed X", y=(unset), space=0, everyFrame=true)
@@ -1216,8 +1225,9 @@ fsm Sprint {
   }
 
   state Continue Sprint? 2 {
+    CallMethodProper(gameObject=Self, behaviour="HeroController", methodName="CrestAttackRecovery", parameters=[], storeResult=(unset var), EveryFrame=false)
     ListenForDash(eventTarget=Self, wasPressed=(none), wasReleased=(none), isPressed=→"SPRINT", isNotPressed=→"FINISHED", delayBeforeActive=0)
-    on FINISHED → Regain Control Normal
+    on FINISHED → Regain Control To Idle
     on SPRINT → Restart Sprint
   }
 
@@ -1284,7 +1294,7 @@ fsm Sprint {
     SetGameObject(variable=var "Current Attack", gameObject=var "Shaman Dash Slash", everyFrame=false)
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Antic")
     Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
-    PlayAudioEvent(audioClip=hornet_beast_dash_attack_foley (sfxstatic_assets_shared.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    PlayAudioEvent(audioClip=bone_hunter_jump_back (sfxstatic_assets_areaant.bundle), pitchMin=1.2, pitchMax=1.2, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     on FINISHED → Shaman Leap
   }
 
@@ -1292,8 +1302,10 @@ fsm Sprint {
     Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Leap")
     Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
     SetVelocity2d(gameObject=Self, vector=(unset), x=(unset), y=14.5, everyFrame=false)
+    SetHeroCState(VariableName="onGround", Value=false, EveryFrame=false, SetOppositeOnExit=false)
     SetVelocityByScale(gameObject=Self, speed=-10, ySpeed=(unset), everyFrame=true)
     PlayRandomAudioClipTableV2(Table=Attack Normal Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=false)
+    SpawnObjectFromGlobalPool(gameObject=Soft Land Effect Silent Variant (localpoolprefabspatch_assets_shared.bundle), spawnPoint=var "Self", position=(unset), rotation=(unset), storeObject=var "")
     on FINISHED → Shaman Slash
   }
 
@@ -1494,6 +1506,7 @@ fsm Sprint {
   }
 
   state Regain Control To Idle {
+    HeroControllerMethods(method=RegainControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
     HeroControllerMethods(method=StartAnimationControlToIdle, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
     CallMethodProper(gameObject=Self, behaviour="HeroController", methodName="ResetShuttlecock", parameters=[], storeResult=(unset var), EveryFrame=false)
     on FINISHED → Regain Control Shared
@@ -1508,7 +1521,6 @@ fsm Sprint {
     SendMessage(gameObject=Self, delivery=SendMessage, options=1, functionCall=FinishedSprint(var "Did Skid"))
     CameraTargetMethods(method=SetSprint, parameters=[false], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
     CameraTargetMethods(method=SetWallSprint, parameters=[false], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
-    HeroControllerMethods(method=RegainControl, parameters=[], everyFrame=false, storeValue=(unused), isTrue=(none), isFalse=(none))
     GetHeroCState(VariableName="downSpikeAntic", StoreValue=var "Chooser", EveryFrame=false)
     BoolTest(boolVariable=var "Chooser", isTrue=→"FINISHED", isFalse=(none), everyFrame=false)
     HeroAddExtraAirMoveVelocity(Velocity=var "Extra Velocity", Decay=10, CancelOnTurn=true, SkipApplyWhileMoving=true)
@@ -1681,6 +1693,60 @@ fsm Sprint {
     on FINISHED → Hard Landed?
   }
 
+  state SF Antic {
+    SetGameObject(variable=var "Current Attack", gameObject=var "SF Dash Slash", everyFrame=false)
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Antic")
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    DecelerateXY(gameObject=Self, decelerationX=0.9, decelerationY=(unset), brakeOnExit=false)
+    PlayAudioEvent(audioClip=bone_hunter_jump_back (sfxstatic_assets_areaant.bundle), pitchMin=1.2, pitchMax=1.2, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → SF Leap
+  }
+
+  state SF Leap {
+    PlayRandomAudioClipTable(Table=Grunt Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Leap")
+    SpawnObjectFromGlobalPool(gameObject=Soft Land Effect Silent Variant (localpoolprefabspatch_assets_shared.bundle), spawnPoint=var "Self", position=(unset), rotation=(unset), storeObject=var "")
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SetHeroCState(VariableName="onGround", Value=false, EveryFrame=false, SetOppositeOnExit=false)
+    SetVelocityByScale(gameObject=Self, speed=-20, ySpeed=14, everyFrame=false)
+    SetBoolValueAtTime(BoolVariable=var "Can Drift", BoolValue=true, Time=0.05, SetOppositeOnStateEntry=true)  // disabled
+    GetVelocity2d(gameObject=Self, vector=(unset), x=var "Speed X", y=(unset), space=0, everyFrame=true)
+    FloatMinClamp(floatVariable=var "Speed X", minValue=-3, maxValue=3, everyFrame=true)
+    SetVelocity2d(gameObject=Self, vector=(unset), x=var "Speed X", y=(unset), everyFrame=true)
+    DecelerateXY(gameObject=Self, decelerationX=0.925, decelerationY=(unset), brakeOnExit=false)
+    on FINISHED → SF Slash
+  }
+
+  state SF Slash {
+    PlayRandomAudioClipTable(Table=Attack Heavy Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
+    Tk2dPlayAnimation(gameObject=Self, animLibName="", clipName="Dash Attack Slash")
+    Tk2dWatchAnimationEvents(gameObject=Self, animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    SendMessage(gameObject=var "Current Attack", delivery=SendMessage, options=1, functionCall=StartSlash())
+    CheckCollisionSide(collidingObject=Self, topHit=(unset), rightHit=(unset), bottomHit=(unset), leftHit=(unset), topHitEvent=(none), rightHitEvent=(none), bottomHitEvent=→"LAND", leftHitEvent=(none), otherLayer=false, otherLayerNumber=0, ignoreTriggers=false)
+    CheckCollisionSideEnter(topHit=(unset), rightHit=(unset), bottomHit=(unset), leftHit=(unset), topHitEvent=(none), rightHitEvent=(none), bottomHitEvent=→"LAND", leftHitEvent=(none), otherLayer=false, otherLayerNumber=0, ignoreTriggers=false)
+    SetVelocityByScale(gameObject=Self, speed=-30, ySpeed=-5, everyFrame=false)
+    on FINISHED → Continue Sprint? 2
+    on LAND → SF Land
+    on HERO TOUCHED GROUND → SF Land
+    on NAIL CLASH → SF Dash Stab Bounce
+    on DAMAGER TINKED → Bonk
+  }
+
+  state SF Land {
+    SetHeroCState(VariableName="isSprinting", Value=true, EveryFrame=false, SetOppositeOnExit=false)
+    SetHeroCState(VariableName="onGround", Value=true, EveryFrame=false, SetOppositeOnExit=false)
+    DecelerateXY(gameObject=Self, decelerationX=0.9, decelerationY=(unset), brakeOnExit=false)
+    Tk2dPlayAnimationWithEvents(gameObject=Self, clipName="Downspike Recovery Land", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    CallMethodProper(gameObject=var "Camera Target", behaviour="CameraTarget", methodName="SetSprint", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=Self, behaviour="HeroController", methodName="CrestAttackRecovery", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → Continue Sprint? 2
+  }
+
+  state SF Dash Stab Bounce {
+    CallMethodProper(gameObject=Self, behaviour="HeroController", methodName="SetStartWithDashStabBounce", parameters=[], storeResult=(unset var), EveryFrame=false)
+    on FINISHED → Regain Control Normal
+  }
+
   var Air Sprint Speed: float = -12
   var Dash Speed: float = -28
   var Sprint Speed Quick: float = -23.5
@@ -1830,5 +1896,6 @@ fsm Sprint {
   var Lash Checker: gameObject = <null>
   var Witch DashSlashFinal: gameObject = <null>
   var Clash Tink: gameObject = <null>
+  var SF Dash Slash: gameObject = <null>
   var Clip: object = <null>
 }

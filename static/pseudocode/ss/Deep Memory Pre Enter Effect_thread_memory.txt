@@ -1,7 +1,8 @@
 # Deep Memory Pre Enter Effect
-# 20 location(s):
+# 21 location(s):
 #   Aqueduct_06 / thread_memory
 #   Aqueduct_07 / thread_memory
+#   Bay_Mansion_Interior_top / thread_memory
 #   Bone_East_18b / thread_memory
 #   Coral_19 / thread_memory
 #   Cradle_02b / thread_memory

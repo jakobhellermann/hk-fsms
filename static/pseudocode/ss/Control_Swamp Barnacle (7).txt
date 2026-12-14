@@ -38,7 +38,7 @@ fsm Control {
     GetHeroCState(VariableName="isInCutsceneMovement", StoreValue=var "Hero Is Teleporting", EveryFrame=false)
     BoolTest(boolVariable=var "Hero Is Teleporting", isTrue=→"HERO TELEPORT", isFalse=(none), everyFrame=false)
     SetBoolValue(boolVariable=var "Grabbing Hero", boolValue=true, everyFrame=false)
-    RunFSM(fsmTemplateControl=template=-5200671031615995940 in[Bypass Checks<-true, Dont Deal Damage<-var "Dont Deal Damage", No Hero Invuln<-true, Grab Effect Point<-var "Hero"], finishEvent=(none), everyFrame=false)
+    RunFSM(fsmTemplateControl=template=grab_hero_damage_start (fsmtemplates_assets_shared.bundle) in[Bypass Checks<-true, Dont Deal Damage<-var "Dont Deal Damage", No Hero Invuln<-true, Grab Effect Point<-var "Hero"], finishEvent=(none), everyFrame=false)
     on CANCEL → Grab Cancel
     on FINISHED → Capture Hero
     on HERO TELEPORT → Hero Teleport Wait
@@ -121,6 +121,7 @@ fsm Control {
     SetBoolValue(boolVariable=var "Grabbing Hero", boolValue=false, everyFrame=false)
     ActivateGameObject(gameObject=var "Hornet Dummy", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    GetHeroCStateEvent(VariableName="dead", StoreValue=(unset), TrueEvent=→"HERO DEAD", FalseEvent=(none), EveryFrame=false)
     SendEventByName(eventTarget=GameObject(var "Hero"), sendEvent="HERO GRAB RELEASE", delay=0, everyFrame=false)
     PlayRandomAudioClipTable(Table=Grunt Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0))
     TransitionToAudioSnapshot(snapshot=Sound Options - Default (audioobjects_assets_all.bundle), transitionTime=0.25)
@@ -134,6 +135,7 @@ fsm Control {
     StopParticleEmitter(gameObject=var "Pt Maw Chewing Hornet")
     SendEventToRegister(eventName="TENDRIL HORNET ESCAPED")
     on FINISHED → Set Can Damage
+    on HERO DEAD → Set Can Damage
   }
 
   state Death {
@@ -195,6 +197,7 @@ fsm Control {
   state Escape {
     DoCameraShake(VisibleRenderer=<null>, Camera=Main Camera (dataassets_assets_assets/dataassets/camerashake.bundle), Profile=Average Shake (dataassets_assets_assets/dataassets/camerashake.bundle), cancelOnExit=false, DoFreeze=false, Delay=0)
     ActivateGameObject(gameObject=var "Hornet Dummy", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    GetHeroCStateEvent(VariableName="dead", StoreValue=(unset), TrueEvent=→"HERO DEAD", FalseEvent=(none), EveryFrame=false)
     SendEventByName(eventTarget=GameObject(var "Hero"), sendEvent="HERO GRAB RELEASE SOFT", delay=0, everyFrame=false)
     Wait(time=1.5, finishEvent=→"FINISHED", realTime=false)
     PlayRandomAudioClipTableV2(Table=Wound Hornet Voice (herodynamic_assets_all.bundle), AudioPlayerPrefab=var "", SpawnPoint=Self, SpawnPosition=(0, 0, 0), ForcePlay=true)
@@ -204,6 +207,7 @@ fsm Control {
     CallMethodProper(gameObject=var "CamTarget", behaviour="CameraTarget", methodName="SetUpdraft", parameters=[false], storeResult=(unset var), EveryFrame=false)  // disabled
     SendEventToRegister(eventName="TENDRIL HORNET ESCAPED")
     on FINISHED → Reset Tendril
+    on HERO DEAD → Reset Tendril
   }
 
   state Ungrab {
@@ -310,7 +314,8 @@ fsm Control {
 
   state Explode {
     SetHP(target=Self, hp=1)
-    SpawnObjectFromGlobalPool(gameObject=Tool_pinpilo_explosion (herodynamic_assets_all.bundle), spawnPoint=var "Self", position=(0, -0.5, -0.003), rotation=(unset), storeObject=var "")
+    BoolTestToGameObject(Test=var "Poison Pouch Equipped", ExpectedValue=true, TrueGameObject=Tool_pinpilo_explosion_poison (herodynamic_assets_all.bundle), FalseGameObject=Tool_pinpilo_explosion (herodynamic_assets_all.bundle), StoreResult=var "Explosion", EveryFrame=false)
+    SpawnObjectFromGlobalPool(gameObject=var "Explosion", spawnPoint=var "Self", position=(0, -0.5, -0.003), rotation=(unset), storeObject=var "")
   }
 
   state Grab Dust Bomb {
@@ -342,7 +347,7 @@ fsm Control {
     on FINISHED → Dust Explode
   }
 
-  state Dust Explode {
+  state Dust Explode Old {
     IntClamp(intVariable=var "Actual HP", minValue=0, maxValue=20, everyFrame=false)
     SetHP(target=Self, hp=var "Actual HP")
     PlayAudioEvent(audioClip=explosion_5 (herostatic_assets_all.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
@@ -429,6 +434,7 @@ fsm Control {
   }
 
   state Check Held Object {
+    CancelAllLagHits(Target=Self)
     ActivateGameObject(gameObject=var "Hatchling Self Damager", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
     StringSwitch(stringVariable=var "Grabbed Object", compareTo=["Bomb", "Dust Bomb", "Lightning Bola Ball", "Mosquito"], sendEvent=[→"GRAB BOMB", →"GRAB DUST BOMB", →"LIGHTNING BOLA BALL", →"GRAB MOSQUITO"], everyFrame=false)
     on GRAB BOMB → Release Bomb
@@ -528,7 +534,7 @@ fsm Control {
   }
 
   state Grab {
-    RunFSM(fsmTemplateControl=template=-5200671031615995940 in[Bypass Checks<-var "Bypass Checks", Dont Deal Damage<-var "Dont Deal Damage", No Hero Invuln<-false, Grab Effect Point<-<null>], finishEvent=(none), everyFrame=false)
+    RunFSM(fsmTemplateControl=template=grab_hero_damage_start (fsmtemplates_assets_shared.bundle) in[Bypass Checks<-var "Bypass Checks", Dont Deal Damage<-var "Dont Deal Damage", No Hero Invuln<-false, Grab Effect Point<-<null>], finishEvent=(none), everyFrame=false)
     CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="CancelDamageRecoilSimple", parameters=[], storeResult=(unset var), EveryFrame=false)
     on CANCEL → Unmuffle Music?
     on FINISHED → Muffle Music?
@@ -619,6 +625,7 @@ fsm Control {
   }
 
   state Respawn {
+    CancelAllLagHits(Target=Self)
     SetSpriteRenderer(gameObject=var "Tendril", active=true)
     ActivateGameObject(gameObject=var "Tendril", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
     AddHP(target=Self, amount=0, healToMax=true)
@@ -756,7 +763,7 @@ fsm Control {
   }
 
   state Release Mosquito Black {
-    CreateObject(gameObject=Corpse Swamp Mosquito Skinny BT (scenes_scenes_scenes/aqueduct_03.bundle), spawnPoint=var "Object Dummy", position=(unset), rotation=(unset), storeObject=var "")
+    CreateObject(gameObject=Corpse Swamp Mosquito Skinny BT (enemycorpsespatch_assets_areaaqueduct.bundle), spawnPoint=var "Object Dummy", position=(unset), rotation=(unset), storeObject=var "")
     on FINISHED → Death
   }
 
@@ -770,6 +777,12 @@ fsm Control {
     PlayAudioEvent(audioClip=mosquito_vox_short_could_be_death_also_1 (sfxstatic_assets_areaswamp.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     PlayAudioEvent(audioClip=mosquito_vox_short_could_be_death_also_1 (sfxstatic_assets_areaswamp.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=var "", spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
     ActivateGameObjectDelay(gameObject=var "Black Mosquito Ball Attack", activate=true, resetOnExit=false, delay=0.75)
+  }
+
+  state Dust Explode {
+    SetHP(target=Self, hp=1)
+    BoolTestToGameObject(Test=var "Poison Pouch Equipped", ExpectedValue=true, TrueGameObject=Tool_dustpilo_explosion_poison (localpoolprefabspatch_assets_areabay.bundle), FalseGameObject=Tool_dustpilo_explosion (herodynamic_assets_all.bundle), StoreResult=var "Explosion", EveryFrame=false)
+    SpawnObjectFromGlobalPool(gameObject=var "Explosion", spawnPoint=var "Self", position=(0, -0.5, -0.003), rotation=(unset), storeObject=var "")
   }
 
   var No Music: bool = false
@@ -834,4 +847,5 @@ fsm Control {
   var Tendril: gameObject = Swamp Barnacle (7)/Tendril
   var Tendril Tip: gameObject = Swamp Barnacle (7)/Tendril/Tendril Tip
   var Black Mosquito Ball Attack: gameObject = Swamp Barnacle (7)/Black Mosquito Ball Attack
+  var Explosion: gameObject = <null>
 }

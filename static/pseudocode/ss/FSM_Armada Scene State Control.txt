@@ -1,0 +1,193 @@
+# FSM
+# 1 location(s):
+#   Bay_Armada / Armada Scene State Control
+
+fsm FSM {
+  start Init
+  on TEST ARRIVE → Position  // from any state
+  on ARMADA ENTRY → Position  // from any state
+
+  sequence state Arrive {
+    SendEventToRegister(eventName="FIRST SHIP ENTER")
+    SetAnimator(target=var "Submersible", active=true)
+    PlayAudioEvent(audioClip=sub_travel_3_emerge (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=Audio Player Actor 2D@AudioSource (audioobjects_assets_all.bundle), spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    AnimatorPlayStateWait(target=var "Submersible", stateName="Arrive Armada", finishEvent=(none))
+    PlayAudioEvent(audioClip=submarine_lid_open (sfxstaticpatch_assets_areabay.bundle), pitchMin=1, pitchMax=1, volume=1, audioPlayerPrefab=<null>, spawnPoint=Self, spawnPosition=(0, 0, 0), SpawnedPlayerRef=var "")
+    on FINISHED → Hatch Open
+  }
+
+  sequence state Set Gone {
+    SendEventByName(eventTarget=GameObject(var "Submersible"), sendEvent="INERT", delay=0, everyFrame=false)
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 0), duration=2)
+    NextFrameEvent(sendEvent=(none))
+    CallMethodProper(gameObject=var "Entry Camera Rumble", behaviour="WindCameraRegion", methodName="SetWindy", parameters=[true, false], storeResult=(unset var), EveryFrame=false)
+    AnimatorPlay(gameObject=var "Submersible", stateName="Arrive", layer=0, normalizedTime=0, everyFrame=false)
+    NextFrameEvent(sendEvent=(none))
+    SetAnimator(target=var "Submersible", active=false)
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    on FINISHED → Arrive
+  }
+
+  state Hero Fling Out {
+    TryReplenishTools(DoReplenish=true, Method=Bench, trueEvent=(none), falseEvent=(none), storeValue=(unset))
+    SetMeshRenderer(gameObject=var "Hero", active=true)
+    SetCollider(gameObject=var "Hero", active=false, resetOnExit=false)
+    SetPosition2D(GameObject=var "Hero", Vector=var "Fling Start Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    ActivateGameObject(gameObject=var "Temp Terrain", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="AffectedByGravity", parameters=[true], storeResult=(unset var), EveryFrame=false)
+    CalculateProjectileVelocity(Target=var "Hero", TargetPosition=var "Hero Pos", FireAngle=80, ImpulseVelocity=var "Fling Velocity", EveryFrame=false)
+    SetVelocity2d(gameObject=var "Hero", vector=var "Fling Velocity", x=(unset), y=(unset), everyFrame=false)
+    on FINISHED → Fling Anim
+  }
+
+  state Land {
+    ActivateGameObject(gameObject=var "BG Subs", activate=true, recursive=false, resetOnExit=false, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="SpawnSoftLandingPrefab", parameters=[], storeResult=(unset var), EveryFrame=false)
+    SetHeroCState(VariableName="onGround", Value=true, EveryFrame=false, SetOppositeOnExit=false)
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="Sprintmaster LandToStart", animationTriggerEvent=(none), animationCompleteEvent=(none))
+    SetTransitionBlocked(SetTime=0, SetIsBlocked=false)
+    SendEventByName(eventTarget=GameObject(var "Submersible"), sendEvent="OPENED", delay=0, everyFrame=false)
+    CallMethodProper(gameObject=var "Entry Camera Rumble", behaviour="WindCameraRegion", methodName="SetWindy", parameters=[false, true], storeResult=(unset var), EveryFrame=false)
+    Wait(time=3, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Stand
+  }
+
+  state End {
+    EndFreeCameraMode()
+    CallMethodProper(gameObject=var "Cam Target", behaviour="CameraTarget", methodName="ShortDamp", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StartAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RegainControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    RemoveHeroInputBlocker(Blocker=Self)
+    SetPlayerDataBool(boolName="disablePause", value=false)
+    SetDeathRespawnMarker(Target=var "Respawn Marker")
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="IN", delay=0, everyFrame=false)
+    TriggerEnterEventSubscribe(trigger=var "Leave Trigger", triggerEnteredEvent=→"LEAVE", triggerExitedEvent=(none), triggerStayedEvent=(none))
+    on LEAVE → Leave
+  }
+
+  state Fling Anim {
+    Tk2dPlayAnimation(gameObject=var "Hero", animLibName="", clipName="DownSpikeBounce 1")
+    GetVelocity2d(gameObject=var "Hero", vector=(unset), x=(unset), y=var "Hero Vel Y", space=0, everyFrame=true)
+    FloatTestToBool(float1=var "Hero Vel Y", float2=0, tolerance=0, equalBool=var "Hero Y 0", lessThanBool=var "Hero Moving Down", greaterThanBool=(unset), everyFrame=true)
+    BoolAnyTrue(boolVariables=[var "Hero Y 0", var "Hero Moving Down"], sendEvent=(none), storeResult=var "Hero Moving Down", everyFrame=true)
+    BoolTest(boolVariable=var "Hero Moving Down", isTrue=→"FINISHED", isFalse=(none), everyFrame=true)
+    on FINISHED → Fling Anim Loop
+    on LAND → Land
+  }
+
+  state Fling Anim Loop {
+    SetColliderV2(Target=var "Hero", SetActive=true, EveryFrame=false, ResetOnExit=false)
+    CheckIsCharacterGrounded(Target=var "Hero", RayCount=3, GroundDistance=0.2, SkinWidth=-0.05, SkinHeight=0.1, StoreResult=(unset), GroundedEvent=→"LAND", NotGroundedEvent=(none), EveryFrame=true)
+    on LAND → Land
+  }
+
+  state Position {
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=0, FadeDuration=0, SetAlphaOnExit=false, StoreInitialAlpha=var "HeroLight Alpha")
+    ActivateGameObject(gameObject=var "BG Subs", activate=false, recursive=false, resetOnExit=false, everyFrame=false)
+    SendEventToRegister(eventName="FIRST SHIP PRE ENTER")
+    SendEventByName(eventTarget=GameObject(var "HUD Canvas"), sendEvent="OUT INSTANT", delay=0, everyFrame=false)
+    SetTransitionBlocked(SetTime=0, SetIsBlocked=true)
+    SetMeshRenderer(gameObject=var "Hero", active=false)
+    GetPosition2D(gameObject=var "Fling Land Point", vector=var "Hero Pos", x=(unset), y=(unset), space=0, everyFrame=false)
+    Vector2Add(vector2Variable=var "Hero Pos", addVector=(1.5, 0), everyFrame=false, perSecond=false)
+    GetPosition2D(gameObject=var "Fling Start Point", vector=var "Fling Start Pos", x=(unset), y=(unset), space=0, everyFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="RelinquishControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="StopAnimationControl", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="AffectedByGravity", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    SetVelocity2d(gameObject=var "Hero", vector=(0, 0), x=(unset), y=(unset), everyFrame=false)
+    SetPosition2D(GameObject=var "Hero", Vector=var "Fling Start Pos", X=0, Y=0, Space=0, EveryFrame=false)
+    HeroPlatformStickForceUnstick(Target=var "Submersible", UseChildren=true)
+    CallMethodProper(gameObject=var "Hero", behaviour="HeroController", methodName="FaceRight", parameters=[], storeResult=(unset var), EveryFrame=false)
+    CallMethodProper(gameObject=var "MainCamera", behaviour="CameraController", methodName="PositionToHero", parameters=[false], storeResult=(unset var), EveryFrame=false)
+    StartFreeCameraModeV2(StoreObject=var "Cam Target", UseXOffset=true)
+    Translate(gameObject=var "Cam Target", vector=(unset), x=2, y=(unset), z=(unset), space=1, perSecond=false, everyFrame=false, lateUpdate=false, fixedUpdate=false)
+    on FINISHED → Set Gone
+  }
+
+  state Stand {
+    Tk2dPlayAnimationWithEvents(gameObject=var "Hero", clipName="Sprintmaster ToIdle Smooth", animationTriggerEvent=(none), animationCompleteEvent=→"FINISHED")
+    on FINISHED → End
+  }
+
+  state Init {
+    SetGameObjectSelf(variable=var "Self", gameObject=Self, everyFrame=false)
+    GetHero(storeResult=var "Hero")
+    TriggerEnterEventSubscribe(trigger=var "Leave Trigger", triggerEnteredEvent=→"LEAVE", triggerExitedEvent=(none), triggerStayedEvent=(none))
+    on PREPARE HERO RESPAWNING HERE → Set Screen Blank
+    on HERO RESPAWNING HERE → Wait For Scene Enter
+    on LEAVE → Leave
+  }
+
+  state Wait For Scene Enter {
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 1), duration=0)
+    WaitForFinishedEnteringScene(sendEvent=→"FINISHED")
+    on FINISHED → Position
+  }
+
+  state Set Screen Blank {
+    ScreenFader(startColour=(0, 0, 0, 1), endColour=(0, 0, 0, 1), duration=0)
+    SetPlayerDataBool(boolName="disablePause", value=true)
+    AddHeroInputBlocker(Blocker=Self)
+    on HERO RESPAWNING HERE → Wait For Scene Enter
+  }
+
+  state Jump Out Delay {
+    Wait(time=0.5, finishEvent=→"FINISHED", realTime=false)
+    on FINISHED → Hero Fling Out
+  }
+
+  state Hatch Open {
+    FadeHeroLightAlpha(Target=var "Hero", Alpha=var "HeroLight Alpha", FadeDuration=1, SetAlphaOnExit=true, StoreInitialAlpha=(unset))
+    AnimatorPlayStateWait(target=var "Submersible", stateName="Open", finishEvent=→"FINISHED")
+    on FINISHED → Jump Out Delay
+  }
+
+  state Leave {
+    SendEventByName(eventTarget=GameObject(var "Submersible"), sendEvent="INERT", delay=0, everyFrame=false)
+    AnimatorPlay(gameObject=var "Submersible", stateName="Leave Armada", layer=(unset), normalizedTime=(unset), everyFrame=false)
+    on HAZARD RESPAWN PRE → Check Respawn
+  }
+
+  state Check Respawn {
+    GetPlayerDataVariable(VariableName="hazardRespawnLocation", StoreValue=var "Hazard Respawn Location")
+    GetVector3XYZ(vector3Variable=var "Hazard Respawn Location", storeX=var "Hazard Respawn X", storeY=(unset), storeZ=(unset), everyFrame=false)
+    GetPosition2D(gameObject=Armada Scene State Control/Hazard Respawn Restore Marker, vector=(unset), x=var "Restore Marker X", y=(unset), space=0, everyFrame=false)
+    FloatCompare(float1=var "Hazard Respawn X", float2=var "Restore Marker X", tolerance=0, equal=→"TRUE", lessThan=→"TRUE", greaterThan=→"FALSE", everyFrame=false)
+    on FALSE → Leave
+    on TRUE → Here
+  }
+
+  state Here {
+    AnimatorPlay(gameObject=var "Submersible", stateName="Arrive", layer=0, normalizedTime=1, everyFrame=false)
+    SendEventByName(eventTarget=GameObject(var "Submersible"), sendEvent="CLOSED", delay=0, everyFrame=false)
+    TriggerEnterEventSubscribe(trigger=var "Leave Trigger", triggerEnteredEvent=→"LEAVE", triggerExitedEvent=(none), triggerStayedEvent=(none))
+    on LEAVE → Leave
+  }
+
+  var Fling Land Point: gameObject = <null>
+  var Fling Start Point: gameObject = <null>
+  var Submersible: gameObject = <null>
+  var BG Subs: gameObject = <null>
+
+  var Hero Vel Y: float = 0
+  var HeroLight Alpha: float = 0
+  var Restore Marker X: float = 0
+  var Hazard Respawn X: float = 0
+  var Hero Moving Down: bool = false
+  var Hero Y 0: bool = false
+  var Fling Start Pos: vector2 = (0, 0)
+  var Fling Velocity: vector2 = (0, 0)
+  var Hero Pos: vector2 = (0, 0)
+  var Hazard Respawn Location: vector3 = (0, 0, 0)
+  var Hero: gameObject = <null>
+  var Self: gameObject = <null>
+  var Temp Terrain: gameObject = <null>
+  var Cam Target: gameObject = <null>
+  var Entry Camera Rumble: gameObject = Armada Scene State Control/Entry Camera Rumble
+  var Respawn Marker: gameObject = Armada Scene State Control/Death Respawn Marker Sub
+  var Leave Trigger: object = Armada Scene State Control/Leave Trigger@TriggerEnterEvent
+}
