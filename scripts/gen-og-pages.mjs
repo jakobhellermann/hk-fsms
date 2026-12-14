@@ -21,7 +21,8 @@ const server = await createServer({
 	configFile: false,
 	logLevel: 'error',
 	appType: 'custom',
-	server: { middlewareMode: true },
+	// only loads modules; watching the project exhausts inotify watchers on the static data
+	server: { middlewareMode: true, watch: null },
 	optimizeDeps: { noDiscovery: true }
 });
 let GAMES;
