@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -9,16 +9,16 @@
 		fetchTooltips,
 		type GameRef,
 		keepWithinGame
-	} from '$lib/data';
-	import RawView from '$lib/views/RawView.svelte';
-	import PseudoView from '$lib/views/PseudoView.svelte';
-	import GraphView from '$lib/views/GraphView.svelte';
-	import CollidersView from '$lib/views/CollidersView.svelte';
-	import SettingsMenu from '$lib/SettingsMenu.svelte';
-	import { viewSettings } from '$lib/settings.svelte';
-	import { useHeaderBar } from '$lib/header-bar.svelte';
+	} from '#lib/data.ts';
+	import RawView from '#lib/views/RawView.svelte';
+	import PseudoView from '#lib/views/PseudoView.svelte';
+	import GraphView from '#lib/views/GraphView.svelte';
+	import CollidersView from '#lib/views/CollidersView.svelte';
+	import SettingsMenu from '#lib/SettingsMenu.svelte';
+	import { viewSettings } from '#lib/settings.svelte.ts';
+	import { useHeaderBar } from '#lib/header-bar.svelte.ts';
 	import { setContext } from 'svelte';
-	import { COLLIDER_LINKS, type ColliderLinks, nodePaths } from '$lib/colliders';
+	import { COLLIDER_LINKS, type ColliderLinks, nodePaths } from '#lib/colliders.ts';
 
 	let {
 		gameRef,
@@ -49,7 +49,7 @@
 			},
 			known: (target) => linkable.has(target.endsWith('/*') ? target.slice(0, -2) : target),
 			href: (targets) => {
-				const p = new URLSearchParams(page.url.searchParams);
+				const p = new URLSearchParams(page.url.search);
 				p.set('mode', 'colliders');
 				p.delete('collider');
 				for (const t of targets) p.append('collider', t);
@@ -91,15 +91,14 @@
 	function setMode(m: Mode) {
 		stored = m;
 		if (browser) localStorage.setItem(STORAGE_KEY, m);
-		const p = new URLSearchParams(page.url.searchParams);
+		const p = new URLSearchParams(page.url.search);
 		p.set('mode', m);
 		if (m !== 'colliders') p.delete('collider');
 		// keep a deep-link hash (`#State/N`) across the switch so the anchor re-applies in the
 		// new view — `goto` with a hash-less URL would drop it
 		goto(`${page.url.pathname}?${p}${browser ? location.hash : ''}`, {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+			replace: true,
+			reset: false
 		});
 	}
 

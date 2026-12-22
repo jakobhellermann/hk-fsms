@@ -2,8 +2,8 @@
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { segmentLines, symbolOf, type DecompiledType } from 'ilspy-wasm-cache';
-	import { sourceHref } from '$lib/data';
-	import { source } from '$lib/source/source.svelte';
+	import { sourceHref } from '#lib/data.ts';
+	import { source } from '#lib/source/source.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, params }: PageProps = $props();

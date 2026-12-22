@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
 import { expandIndex, type CompactIndex, type FsmModel, type IndexEntry } from './model';
 export {
 	type Game,
@@ -26,7 +26,7 @@ export function goLeaf(path: string): string {
 /** link to the decompiled source of a type, optionally at an anchor (member name, `t<token>`) */
 export function sourceHref(game: string, type: string, anchor?: string): string {
 	const at = anchor ? `#${encodeURIComponent(anchor)}` : '';
-	return `${base}/${game}/source/${encodeURIComponent(type)}${at}`;
+	return resolve(`${game}/source/${encodeURIComponent(type)}${at}`);
 }
 
 /**
@@ -62,7 +62,7 @@ function versionDir(ref: GameRef): string {
 	const version = ref.version ?? versions.at(-1);
 	if (version === undefined || !versions.includes(version))
 		throw new Error(`unknown version ${gameSegment(ref)}`);
-	return `${base}/data/${ref.game}/${version}`;
+	return resolve(`data/${ref.game}/${version}`);
 }
 
 /**
@@ -161,13 +161,13 @@ export function resolveScenePath(
 }
 
 export async function fetchHierarchy(game: Game, hash: string): Promise<HNode> {
-	const r = await fetch(`${base}/data/${game}/content/${hash}.json`);
+	const r = await fetch(resolve(`data/${game}/content/${hash}.json`));
 	if (!r.ok) throw new Error(`hierarchy ${hash}: ${r.status}`);
 	return r.json();
 }
 
 export async function fetchModel(game: Game, hash: string): Promise<FsmModel> {
-	const r = await fetch(`${base}/data/${game}/content/${hash}.json`);
+	const r = await fetch(resolve(`data/${game}/content/${hash}.json`));
 	if (!r.ok) throw new Error(`model ${hash}: ${r.status}`);
 	return r.json();
 }

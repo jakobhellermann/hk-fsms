@@ -1,14 +1,14 @@
 <script lang="ts" module>
 	import { SvelteMap } from 'svelte/reactivity';
-	import type { Game } from '$lib/data';
+	import type { Game } from '#lib/data.ts';
 
 	// per game, the version last shown this session (`null` = latest)
 	const lastVersion = new SvelteMap<Game, string | null>();
 </script>
 
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { provideHeaderBar } from '$lib/header-bar.svelte';
+	import { resolve } from '$app/paths';
+	import { provideHeaderBar } from '#lib/header-bar.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -24,7 +24,7 @@
 		sceneSegment,
 		versionsFor,
 		keepWithinGame
-	} from '$lib/data';
+	} from '#lib/data.ts';
 
 	let { children } = $props();
 
@@ -41,11 +41,11 @@
 
 	// switch version in place: keep everything after the game segment (scene, FSM path, query, hash)
 	function setVersion(v: string) {
-		const prefix = `${base}/${encodeURIComponent(page.params.game ?? '')}`;
+		const prefix = resolve(encodeURIComponent(page.params.game ?? ''));
 		const path = page.url.pathname;
 		const tail = path.startsWith(prefix) ? path.slice(prefix.length) : '';
 		const target = gameSegment({ game, version: v === latest ? null : v });
-		goto(`${base}/${target}${tail}${page.url.search}${page.url.hash}`);
+		goto(resolve(`${target}${tail}${page.url.search}${page.url.hash}`));
 	}
 
 	const indexQuery = createQuery(() => ({
@@ -79,7 +79,7 @@
 	const query = $derived(page.url.searchParams.get('q') ?? '');
 
 	const sceneHref = $derived(
-		scene ? `${base}/${segment}/${encodePath(sceneSegment(sceneNames, scene))}` : ''
+		scene ? resolve(`${segment}/${encodePath(sceneSegment(sceneNames, scene))}`) : ''
 	);
 	// the FSM name shown in the breadcrumb (drop the disambiguating ":n" suffix)
 	const fsmCrumb = $derived(isDetail ? rest[rest.length - 1].replace(/:\d+$/, '') : '');
@@ -113,14 +113,13 @@
 	}
 
 	function setQuery(v: string) {
-		const p = new URLSearchParams(page.url.searchParams);
+		const p = new URLSearchParams(page.url.search);
 		if (v) p.set('q', v);
 		else p.delete('q');
 		const qs = p.toString();
 		goto(`${page.url.pathname}${qs ? `?${qs}` : ''}`, {
-			keepFocus: true,
-			noScroll: true,
-			replaceState: true
+			reset: false,
+			replace: true
 		});
 	}
 
@@ -161,17 +160,19 @@
 	<header>
 		<div class="header-main">
 			<div class="topline">
-				<a class="home" href="{base}/{segment}"><h1>PlayMaker FSM browser</h1></a>
+				<a class="home" href={resolve(segment)}><h1>PlayMaker FSM browser</h1></a>
 				<div class="switch">
 					<div class="games">
 						{#each GAMES as g (g.id)}
 							<a
 								class={['gamebtn', { active: game === g.id }]}
 								title={g.label}
-								href="{base}/{gameSegment({
-									game: g.id,
-									version: lastVersion.get(g.id) ?? null
-								})}{query ? `?q=${encodeURIComponent(query)}` : ''}"
+								href={resolve(
+									`${gameSegment({
+										game: g.id,
+										version: lastVersion.get(g.id) ?? null
+									})}${query ? `?q=${encodeURIComponent(query)}` : ''}`
+								)}
 							>
 								<span class="lbl-long">{g.label}</span>
 								<span class="lbl-short">{g.short}</span>
@@ -185,7 +186,7 @@
 			<nav class="crumbs">
 				<a
 					class={['crumb', { active: scene === null && sourceClass === null }]}
-					href="{base}/{segment}"
+					href={resolve(segment)}
 				>
 					{gameLabel}
 				</a>

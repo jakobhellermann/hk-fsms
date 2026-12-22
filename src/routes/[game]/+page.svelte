@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import {
@@ -15,10 +15,10 @@
 		sceneSegment,
 		versionsFor,
 		keepWithinGame
-	} from '$lib/data';
-	import { groupNamedScenes, groupOtherFiles, type SceneGroup } from '$lib/scenes';
+	} from '#lib/data.ts';
+	import { groupNamedScenes, groupOtherFiles, type SceneGroup } from '#lib/scenes.ts';
 	import { untrack } from 'svelte';
-	import { isGroupOpen, setGroupOpen } from '$lib/openGroups';
+	import { isGroupOpen, setGroupOpen } from '#lib/openGroups.ts';
 
 	const gameRef = $derived(parseGameRef(page.params.game));
 	const game = $derived(gameRef.game);
@@ -69,7 +69,9 @@
 	};
 	const byFile = (a: { file: string }, b: { file: string }) => coll.compare(a.file, b.file);
 	const sceneHref = (s: SceneRow) =>
-		`${base}/${segment}/${encodePath(sceneSegment(sceneNames, s.file))}${s.contentMatch ? `?q=${encodeURIComponent(debouncedQuery.trim())}` : ''}`;
+		resolve(
+			`${segment}/${encodePath(sceneSegment(sceneNames, s.file))}${s.contentMatch ? `?q=${encodeURIComponent(debouncedQuery.trim())}` : ''}`
+		);
 
 	type SceneRow = {
 		file: string;
@@ -135,7 +137,7 @@
 				}
 				return {
 					name: f.name,
-					href: `${base}/${segment}/${path}${f.mode ? `?mode=${f.mode}` : ''}`
+					href: resolve(`${segment}/${path}${f.mode ? `?mode=${f.mode}` : ''}`)
 				};
 			})
 			.filter((f) => f !== null)

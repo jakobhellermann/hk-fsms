@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { fmtCallValue } from '$lib/fmt';
-	import type { FsmModel } from '$lib/model';
-	import type { Tooltips } from '$lib/tooltips';
+	import { fmtCallValue } from '#lib/fmt.ts';
+	import type { FsmModel } from '#lib/model.ts';
+	import type { Tooltips } from '#lib/tooltips.ts';
 	import {
 		anchorFragment,
 		anchorUrl,
@@ -10,11 +10,11 @@
 		resolveAnchor,
 		type FsmAnchor,
 		type GlobalAnchor
-	} from '$lib/anchor';
+	} from '#lib/anchor.ts';
 	import StateBody from './StateBody.svelte';
-	import { highlightVars } from '$lib/varHighlight';
+	import { highlightVars } from '#lib/varHighlight.ts';
 	import { getContext } from 'svelte';
-	import { TEMPLATE_LINKS, type TemplateLinks } from '$lib/templates';
+	import { TEMPLATE_LINKS, type TemplateLinks } from '#lib/templates.ts';
 
 	let { model, tooltips = {} }: { model: FsmModel; tooltips?: Tooltips } = $props();
 

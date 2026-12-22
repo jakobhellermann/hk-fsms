@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
 import {
 	collectFiles,
 	createDecompiler,
@@ -6,7 +6,7 @@ import {
 	type Decompiler,
 	type Status
 } from 'ilspy-wasm-cache';
-import type { Game } from '$lib/data';
+import type { Game } from '#lib/data.ts';
 
 export interface Source {
 	/** Whether the game has a current build. */
@@ -44,7 +44,7 @@ class SourceStore {
 
 	get #worker(): Decompiler {
 		if (this.#decompiler) return this.#decompiler;
-		const decompiler = createDecompiler(new URL(`${base}/decompiler/`, location.origin));
+		const decompiler = createDecompiler(new URL(resolve(`decompiler/`), location.origin));
 		decompiler.onStatus((s) => (this.status = s));
 		return (this.#decompiler = decompiler);
 	}

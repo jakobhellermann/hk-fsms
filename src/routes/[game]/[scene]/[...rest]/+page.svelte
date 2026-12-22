@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
@@ -13,11 +13,11 @@
 		resolveFsm,
 		resolveScenePath,
 		keepWithinGame
-	} from '$lib/data';
-	import type { IndexEntry } from '$lib/model';
-	import FsmDetail from '$lib/views/FsmDetail.svelte';
+	} from '#lib/data.ts';
+	import type { IndexEntry } from '#lib/model.ts';
+	import FsmDetail from '#lib/views/FsmDetail.svelte';
 	import { setContext } from 'svelte';
-	import { TEMPLATE_LINKS, type TemplateLinks, findTemplate } from '$lib/templates';
+	import { TEMPLATE_LINKS, type TemplateLinks, findTemplate } from '#lib/templates.ts';
 
 	const gameRef = $derived(parseGameRef(page.params.game));
 	const query = $derived(page.url.searchParams.get('q') ?? '');
@@ -56,7 +56,9 @@
 		return terms.every((t) => lower.includes(t));
 	};
 	const fsmHref = (e: IndexEntry) =>
-		`${base}/${gameSegment(gameRef)}/${fsmSegments(entries, sceneNames, e).map(encodePath).join('/')}`;
+		resolve(
+			`${gameSegment(gameRef)}/${fsmSegments(entries, sceneNames, e).map(encodePath).join('/')}`
+		);
 
 	const templateHref = (file: string | null, name: string) => {
 		const e = findTemplate(entries, file, name);

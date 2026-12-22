@@ -1,15 +1,15 @@
 <script lang="ts">
-	import type { FsmModel, State } from '$lib/model';
-	import { actionTokens, type Token } from '$lib/pseudo';
-	import { fmtCallValue, varRefName } from '$lib/fmt';
-	import { isCosmetic, isDeadAction, sourceRef } from '$lib/actions';
-	import { sourceHref } from '$lib/data';
-	import { viewSettings } from '$lib/settings.svelte';
-	import type { Tooltips } from '$lib/tooltips';
+	import type { FsmModel, State } from '#lib/model.ts';
+	import { actionTokens, type Token } from '#lib/pseudo.ts';
+	import { fmtCallValue, varRefName } from '#lib/fmt.ts';
+	import { isCosmetic, isDeadAction, sourceRef } from '#lib/actions.ts';
+	import { sourceHref } from '#lib/data.ts';
+	import { viewSettings } from '#lib/settings.svelte.ts';
+	import type { Tooltips } from '#lib/tooltips.ts';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
-	import { COLLIDER_LINKS, type ColliderLinks, linkTargets } from '$lib/colliders';
-	import { TEMPLATE_LINKS, type TemplateLinks } from '$lib/templates';
+	import { COLLIDER_LINKS, type ColliderLinks, linkTargets } from '#lib/colliders.ts';
+	import { TEMPLATE_LINKS, type TemplateLinks } from '#lib/templates.ts';
 
 	// renders one state's actions + transitions as pseudocode lines, shared by the full PseudoView and
 	// the graph's state-preview sidebar. `onnavigate` is how each host follows a state reference

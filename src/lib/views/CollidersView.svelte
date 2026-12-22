@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
-	import { PanZoom } from '$lib/panzoom.svelte';
+	import { browser } from '$app/env';
+	import { PanZoom } from '#lib/panzoom.svelte.ts';
 	import {
 		CATEGORIES,
 		type Category,
@@ -10,7 +10,7 @@
 		categoryColor,
 		matchesTarget,
 		outlines
-	} from '$lib/colliders';
+	} from '#lib/colliders.ts';
 
 	// `targets`: GameObject paths to select and frame, with everything below them (see `linkTargets`)
 	let { root, owner, targets }: { root: HRoot; owner: string; targets: string[] } = $props();

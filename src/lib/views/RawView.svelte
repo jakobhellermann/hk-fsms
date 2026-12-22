@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { FsmModel } from '$lib/model';
-	import type { Tooltips } from '$lib/tooltips';
-	import { fmtCallValue, short } from '$lib/fmt';
-	import { glossary } from '$lib/glossary';
+	import type { FsmModel } from '#lib/model.ts';
+	import type { Tooltips } from '#lib/tooltips.ts';
+	import { fmtCallValue, short } from '#lib/fmt.ts';
+	import { glossary } from '#lib/glossary.ts';
 	import {
 		anchorFragment,
 		anchorUrl,
@@ -11,8 +11,8 @@
 		resolveAnchor,
 		type FsmAnchor,
 		type GlobalAnchor
-	} from '$lib/anchor';
-	import ParamRow from '$lib/ParamRow.svelte';
+	} from '#lib/anchor.ts';
+	import ParamRow from '#lib/ParamRow.svelte';
 
 	let { model, tooltips = {} }: { model: FsmModel; tooltips?: Tooltips } = $props();
 

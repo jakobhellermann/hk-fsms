@@ -13,7 +13,7 @@
 		ROW_H,
 		type LayoutResult,
 		type EdgeStyle
-	} from '$lib/graph/layout';
+	} from '#lib/graph/layout.ts';
 
 	let {
 		layout,

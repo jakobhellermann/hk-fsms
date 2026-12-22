@@ -1,5 +1,5 @@
 <script module lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 
 	// bottom pseudocode panel height is drag-resizable and persisted in localStorage
 	const SIDEBAR_KEY = 'fsm:graph-panel-h';
@@ -11,17 +11,23 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import type { FsmModel } from '$lib/model';
-	import type { Tooltips } from '$lib/tooltips';
-	import { computeLayout, type EdgeStyle, type LayoutCfg } from '$lib/graph/layout';
-	import { anchorFragment, anchorUrl, copyText, resolveAnchor, type FsmAnchor } from '$lib/anchor';
-	import GraphSvg from '$lib/graph/GraphSvg.svelte';
+	import type { FsmModel } from '#lib/model.ts';
+	import type { Tooltips } from '#lib/tooltips.ts';
+	import { computeLayout, type EdgeStyle, type LayoutCfg } from '#lib/graph/layout.ts';
+	import {
+		anchorFragment,
+		anchorUrl,
+		copyText,
+		resolveAnchor,
+		type FsmAnchor
+	} from '#lib/anchor.ts';
+	import GraphSvg from '#lib/graph/GraphSvg.svelte';
 	import StateBody from './StateBody.svelte';
-	import { highlightVars } from '$lib/varHighlight';
-	import { PanZoom } from '$lib/panzoom.svelte';
-	import SettingsMenu from '$lib/SettingsMenu.svelte';
-	import { useHeaderBar } from '$lib/header-bar.svelte';
-	import { viewSettings } from '$lib/settings.svelte';
+	import { highlightVars } from '#lib/varHighlight.ts';
+	import { PanZoom } from '#lib/panzoom.svelte.ts';
+	import SettingsMenu from '#lib/SettingsMenu.svelte';
+	import { useHeaderBar } from '#lib/header-bar.svelte.ts';
+	import { viewSettings } from '#lib/settings.svelte.ts';
 
 	// `modeTabs` lets the detail view drop its mode switcher into the toolbar (same row as fit), which
 	// sits in the page header
@@ -56,15 +62,14 @@
 	);
 	function select(name: string | null, keepHash = false) {
 		if (!keepHash) anchored = null;
-		const p = new URLSearchParams(page.url.searchParams);
+		const p = new URLSearchParams(page.url.search);
 		if (name) p.set('state', name);
 		else p.delete('state');
 		// a user click drops a deep-link hash (`goto` with a query-only URL) — they've moved on;
 		// applying an anchor keeps it, so the URL keeps pointing at the anchored action
 		goto(`?${p}${keepHash ? location.hash : ''}`, {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+			replace: true,
+			reset: false
 		});
 	}
 

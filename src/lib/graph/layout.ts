@@ -2,7 +2,7 @@
 // generation) and in the interactive view alike. `computeLayout` computes node/edge geometry purely
 // from `model` + `cfg`; `edgePath` builds an edge's SVG path. No DOM, no runes, no browser access.
 
-import type { FsmModel } from '$lib/model';
+import type { FsmModel } from '#lib/model.ts';
 
 export type EdgeStyle = 'routed' | 'side' | 'bottom';
 export type LayoutCfg = {
