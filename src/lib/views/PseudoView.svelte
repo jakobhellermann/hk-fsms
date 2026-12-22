@@ -13,7 +13,7 @@
 	} from '#lib/anchor.ts';
 	import StateBody from './StateBody.svelte';
 	import { highlightVars } from '#lib/varHighlight.ts';
-	import { getContext } from 'svelte';
+	import { getContext, untrack } from 'svelte';
 	import { TEMPLATE_LINKS, type TemplateLinks } from '#lib/templates.ts';
 
 	let { model, tooltips = {} }: { model: FsmModel; tooltips?: Tooltips } = $props();
@@ -107,7 +107,7 @@
 	// the targeted line already exists; re-runs when navigating to a different FSM (new model)
 	$effect(() => {
 		void model;
-		applyAnchor();
+		untrack(applyAnchor);
 	});
 
 	/** Ctrl+A inside the code block selects only the code, not the whole page */

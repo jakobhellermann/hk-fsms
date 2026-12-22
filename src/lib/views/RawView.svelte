@@ -13,6 +13,7 @@
 		type GlobalAnchor
 	} from '#lib/anchor.ts';
 	import ParamRow from '#lib/ParamRow.svelte';
+	import { untrack } from 'svelte';
 
 	let { model, tooltips = {} }: { model: FsmModel; tooltips?: Tooltips } = $props();
 
@@ -89,7 +90,7 @@
 	}
 	$effect(() => {
 		void model;
-		applyAnchor();
+		untrack(applyAnchor);
 	});
 </script>
 
