@@ -113,14 +113,19 @@
 		<h2 title={glossary.globalTransitions}>Global transitions</h2>
 		{#each model.global_transitions as t (t.event + t.to_state)}
 			<div
-				class="mono gt"
+				class={[
+					'mono gt',
+					{
+						flash: flashGlobal?.event === t.event && flashGlobal.target === t.to_state,
+						anchored:
+							anchored != null &&
+							'event' in anchored &&
+							anchored.event === t.event &&
+							anchored.target === t.to_state
+					}
+				]}
 				data-gt-event={t.event}
 				data-gt-target={t.to_state}
-				class:flash={flashGlobal?.event === t.event && flashGlobal.target === t.to_state}
-				class:anchored={anchored != null &&
-					'event' in anchored &&
-					anchored.event === t.event &&
-					anchored.target === t.to_state}
 			>
 				on <span class="event">{t.event}</span> -> <span class="state">{t.to_state}</span><button
 					class="anch"
@@ -138,12 +143,17 @@
 	{#each model.states as s (s.name)}
 		<div class="state-block" data-state={s.name}>
 			<div
-				class="state-head"
-				class:flash={flash?.state === s.name && flash.action == null}
-				class:anchored={anchored != null &&
-					'state' in anchored &&
-					anchored.state === s.name &&
-					anchored.action == null}
+				class={[
+					'state-head',
+					{
+						flash: flash?.state === s.name && flash.action == null,
+						anchored:
+							anchored != null &&
+							'state' in anchored &&
+							anchored.state === s.name &&
+							anchored.action == null
+					}
+				]}
 			>
 				{#if s.is_start}<span class="dim" title={glossary.startState}>*</span>{/if}
 				<span class="state">{s.name}</span><button
@@ -159,19 +169,24 @@
 				</div>
 			{/each}
 			{#each s.actions as a, i (i)}
-				{@const tip = tooltips[a.class]}
+				{const tip = $derived(tooltips[a.class])}
 				<div
-					class="action"
-					class:disabled={!a.enabled}
-					class:flash={flash?.state === s.name && flash.action === i + 1}
-					class:anchored={anchored != null &&
-						'state' in anchored &&
-						anchored.state === s.name &&
-						anchored.action === i + 1}
+					class={[
+						'action',
+						{
+							disabled: !a.enabled,
+							flash: flash?.state === s.name && flash.action === i + 1,
+							anchored:
+								anchored != null &&
+								'state' in anchored &&
+								anchored.state === s.name &&
+								anchored.action === i + 1
+						}
+					]}
 					data-anchor={`${s.name}/${i + 1}`}
 				>
 					<div class="action-head">
-						<span class="act" class:help={tip?.tip} title={tip?.tip}>{short(a.class)}</span>
+						<span class={['act', { help: tip?.tip }]} title={tip?.tip}>{short(a.class)}</span>
 						{#if a.custom_name && a.custom_name !== short(a.class)}
 							<span class="dim">"{a.custom_name}"</span>
 						{/if}

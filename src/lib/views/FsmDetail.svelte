@@ -128,7 +128,7 @@
 {:else if !modelQuery.data}
 	<p class="msg dim">loading…</p>
 {:else}
-	{@const m = modelQuery.data}
+	{const m = $derived(modelQuery.data)}
 	{#if mode === 'graph'}
 		<GraphView model={m} {tooltips} {modeTabs} />
 	{:else}
@@ -166,7 +166,7 @@
 {#snippet modeTabs()}
 	<div class="modes">
 		{#each modes as mo (mo.id)}
-			<button class:active={mode === mo.id} onclick={() => setMode(mo.id)}>{mo.label}</button>
+			<button class={{ active: mode === mo.id }} onclick={() => setMode(mo.id)}>{mo.label}</button>
 		{/each}
 	</div>
 {/snippet}

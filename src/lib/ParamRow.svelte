@@ -20,7 +20,7 @@
 </script>
 
 <div class="row" style="padding-left: {depth * 1.25}rem">
-	<span class="name" class:help title={help}>{param.name || '·'}</span>
+	<span class={['name', { help }]} title={help}>{param.name || '·'}</span>
 	<span class="dim">: {param.type_name} =</span>
 	<span class="val {valueKind(param.value)}" {title}>{text}</span>
 </div>

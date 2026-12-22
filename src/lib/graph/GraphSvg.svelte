@@ -50,9 +50,10 @@
 	</defs>
 
 	{#each layout.edges as e, i (i)}
-		{@const hot =
+		{const hot = $derived(
 			selected != null &&
-			(layout.edgeGroups[i][0].has(selected) || layout.edgeGroups[i][1].has(selected))}
+				(layout.edgeGroups[i][0].has(selected) || layout.edgeGroups[i][1].has(selected))
+		)}
 		{#if e.points}
 			<!-- routed transition or global arrow: polyline with midpoint label -->
 			<polyline
@@ -68,8 +69,7 @@
 			<text
 				x={e.lx}
 				y={e.ly! - 3}
-				class="elabel"
-				class:hot
+				class={['elabel', { hot }]}
 				text-anchor="middle"
 				opacity={selected == null || hot ? 1 : 0.2}
 			>
@@ -90,7 +90,7 @@
 	{/each}
 
 	{#each layout.nodes as n (n.id)}
-		{@const nodeFill = stateColor(n.colorIndex)}
+		{const nodeFill = $derived(stateColor(n.colorIndex))}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<g>
 			<rect
@@ -99,11 +99,15 @@
 				width={n.w}
 				height={n.h}
 				rx="5"
-				class="node"
-				class:start={n.start}
-				class:any={n.any}
-				class:sel={n.chain ? n.chain.some((s) => s.name === selected) : selected === n.id}
-				class:clickable={!n.any}
+				class={[
+					'node',
+					{
+						start: n.start,
+						any: n.any,
+						sel: n.chain ? n.chain.some((s) => s.name === selected) : selected === n.id,
+						clickable: !n.any
+					}
+				]}
 				style={nodeFill ? `fill: color-mix(in srgb, ${nodeFill} 22%, var(--panel))` : ''}
 				onclick={() => {
 					if (!n.any) onselect?.(n.id);
@@ -126,16 +130,14 @@
 						y={n.y + PAD_Y + j * ROW_H}
 						width={n.w}
 						height={ROW_H}
-						class="chain-slot"
-						class:sel={selected === s.name}
+						class={['chain-slot', { sel: selected === s.name }]}
 						onclick={() => onselect?.(s.name)}
 					/>
 					<text
 						x={n.x + n.w / 2}
 						y={n.y + PAD_Y + j * ROW_H + 14}
 						text-anchor="middle"
-						class="nlabel"
-						class:sel={selected === s.name}
+						class={['nlabel', { sel: selected === s.name }]}
 						style="pointer-events: none"
 					>
 						{s.name}
@@ -163,13 +165,12 @@
 					}}
 				/>
 				<!-- centre the name when there are no labelled ports (routed, or a name-only box) -->
-				{@const centered = edgeStyle === 'routed' || !n.rows.some((r) => !r.bare)}
+				{const centered = $derived(edgeStyle === 'routed' || !n.rows.some((r) => !r.bare))}
 				<text
 					x={n.x + n.w / 2}
 					y={centered ? n.y + n.h / 2 + 4 : n.y + 16}
 					text-anchor="middle"
-					class="nlabel"
-					class:sel={selected === n.id}
+					class={['nlabel', { sel: selected === n.id }]}
 					style="pointer-events: none"
 				>
 					{n.label}
@@ -178,22 +179,21 @@
 			{#each n.rows as r (r.event + r.to)}
 				<!-- a chain's exit transitions all leave from its LAST state, so highlight the ports
 				     when that state (not the chain head) is selected -->
-				{@const owner = n.chain ? n.chain[n.chain.length - 1].name : n.id}
-				{@const lit = selected === owner || selected === r.to}
+				{const owner = $derived(n.chain ? n.chain[n.chain.length - 1].name : n.id)}
+				{const lit = $derived(selected === owner || selected === r.to)}
 				<!-- `bare` rows (FINISHED) have no labelled port; only the edge is drawn -->
 				{#if !r.bare}
 					{#if edgeStyle === 'bottom' && n.rows.length > 1}
 						<!-- faint wire linking the event row to its (target-ordered) bottom port;
 						     a lone transition needs none — its port sits centred under the row -->
 						<path
-							class="wire"
-							class:hot={lit}
+							class={['wire', { hot: lit }]}
 							d="M {n.x + 6} {r.ty} C {n.x + 6} {(r.ty + r.py) / 2}, {r.px} {(r.ty + r.py) /
 								2}, {r.px} {r.py}"
 						/>
 					{/if}
-					<text x={n.x + 10} y={r.ty + 3} class="erow" class:hot={lit}>{r.event}</text>
-					<circle cx={r.px} cy={r.py} r="2" class="port" class:hot={lit} />
+					<text x={n.x + 10} y={r.ty + 3} class={['erow', { hot: lit }]}>{r.event}</text>
+					<circle cx={r.px} cy={r.py} r="2" class={['port', { hot: lit }]} />
 				{/if}
 			{/each}
 		</g>

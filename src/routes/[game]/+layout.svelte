@@ -166,8 +166,7 @@
 					<div class="games">
 						{#each GAMES as g (g.id)}
 							<a
-								class="gamebtn"
-								class:active={game === g.id}
+								class={['gamebtn', { active: game === g.id }]}
 								title={g.label}
 								href="{base}/{gameSegment({
 									game: g.id,
@@ -185,8 +184,7 @@
 
 			<nav class="crumbs">
 				<a
-					class="crumb"
-					class:active={scene === null && sourceClass === null}
+					class={['crumb', { active: scene === null && sourceClass === null }]}
 					href="{base}/{segment}"
 				>
 					{gameLabel}

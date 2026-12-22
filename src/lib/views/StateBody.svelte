@@ -80,30 +80,32 @@
 </script>
 
 {#each shownActions as { a, i } (i)}
-	{@const dead = a.enabled && isDeadAction(a)}
-	{@const links = colliderLinks
-		? new Map(
-				[...linkTargets(a, model, colliderLinks.owner)]
-					.map(([p, ts]) => [p, ts.filter(colliderLinks.known)] as const)
-					.filter(([, ts]) => ts.length)
-			)
-		: new Map<string, string[]>()}
+	{const dead = $derived(a.enabled && isDeadAction(a))}
+	{const links = $derived(
+		colliderLinks
+			? new Map(
+					[...linkTargets(a, model, colliderLinks.owner)]
+						.map(([p, ts]) => [p, ts.filter(colliderLinks.known)] as const)
+						.filter(([, ts]) => ts.length)
+				)
+			: new Map<string, string[]>()
+	)}
 	<div
-		class="line"
-		class:off={!a.enabled || dead}
-		class:flash={flash === i + 1}
-		class:anchored={anchored === i + 1}
+		class={[
+			'line',
+			{ off: !a.enabled || dead, flash: flash === i + 1, anchored: anchored === i + 1 }
+		]}
 		data-anchor={`${state.name}/${i + 1}`}
 		style="padding-left: {indent}ch; --bar-x: {indent - 2}ch"
 	>
-		{#each actionTokens(a, tooltips[a.class]) as t, k (k)}{#if t.param && links.has(t.param)}{@const targets =
-					links.get(t.param)!}<a
+		{#each actionTokens(a, tooltips[a.class]) as t, k (k)}{#if t.param && links.has(t.param)}{const targets =
+					$derived(links.get(t.param)!)}<a
 					class="{t.cls} range"
 					href={colliderLinks!.href(targets)}
 					title="show {targets.join(', ')} in the colliders view"
 				>
 					{t.text}
-				</a>{:else if t.event}{@const target = eventTarget(t.event)}{#if target}<span
+				</a>{:else if t.event}{const target = $derived(eventTarget(t.event))}{#if target}<span
 						class="event link"
 						role="button"
 						tabindex="0"
@@ -114,9 +116,8 @@
 						{t.text}
 					</span>{:else}<span class={t.cls} title={tokenTitle(t)}>
 						{t.text}
-					</span>{/if}{:else if t.template}{@const href = templateLinks?.ref(
-					t.template,
-					model
+					</span>{/if}{:else if t.template}{const href = $derived(
+					templateLinks?.ref(t.template, model)
 				)}{#if href}<a class={t.cls} {href} title="open the template">{t.text}</a>{:else}<span
 						class={t.cls}
 						title={tokenTitle(t)}

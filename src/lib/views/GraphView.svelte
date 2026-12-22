@@ -217,14 +217,13 @@
 	<!-- drag/wheel are mouse-only enhancements -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="canvas"
+		class={['canvas', { grabbing: pz.dragging }]}
 		bind:this={canvas}
 		bind:clientWidth={cw}
 		bind:clientHeight={ch}
 		onpointerdown={(e) => pz.down(e)}
 		onwheel={(e) => pz.wheel(e)}
 		oncontextmenu={(e) => e.preventDefault()}
-		class:grabbing={pz.dragging}
 	>
 		<svg class="stage">
 			<g transform="translate({cur.tx} {cur.ty}) scale({cur.k})">
@@ -242,7 +241,7 @@
 
 	<aside class="panel" style="height: {panelHeight}px">
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="resizer" onpointerdown={resizeDown} class:active={!!resizing}></div>
+		<div class={['resizer', { active: !!resizing }]} onpointerdown={resizeDown}></div>
 		{#if selectedState}
 			<div class="sbhead">
 				<span class="state">{selectedState.name}</span>
@@ -281,7 +280,7 @@
 			<div class="seg">
 				{#each ['routed', 'side', 'bottom'] as s}
 					<button
-						class:active={layoutCfg.edgeStyle === s}
+						class={{ active: layoutCfg.edgeStyle === s }}
 						onclick={() => (layoutCfg.edgeStyle = s as EdgeStyle)}
 					>
 						{s === 'routed' ? 'edge' : s === 'bottom' ? 'vertical' : s}

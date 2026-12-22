@@ -112,9 +112,8 @@
 		</div>
 	{:else}
 		{#await data.source.type then type}
-			<pre use:scrollToHash>{#each lines(type) as line, i (i)}<div
-						class="ln"
-						class:target={target === `L${i + 1}` || line.anchors.includes(target)}
+			<pre {@attach scrollToHash}>{#each lines(type) as line, i (i)}<div
+						class={['ln', { target: target === `L${i + 1}` || line.anchors.includes(target) }]}
 						id="L{i + 1}">{#each line.anchors as id (id)}<span class="anchor" {id}
 							></span>{/each}{#each line.segments as s, j (j)}{#if s.href}<a
 									class="t-{s.kind}"

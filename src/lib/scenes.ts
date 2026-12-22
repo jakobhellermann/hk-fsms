@@ -1,4 +1,4 @@
-/** display name for a scene file (Silksong bundles carry a `scenes_scenes_scenes/…​.bundle` wrapper) */
+/** display name for a scene file (Silksong bundles carry a `scenes_scenes_scenes/….bundle` wrapper) */
 export function sceneLabel(file: string): string {
 	return file.replace(/^scenes_scenes_scenes\//, '').replace(/\.bundle$/, '');
 }

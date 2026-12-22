@@ -1,7 +1,7 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
-import { decompilerAssets } from './src/lib/source/vite';
+import { decompilerAssets } from './src/lib/source/vite.ts';
 
 export default defineConfig({
 	define: {

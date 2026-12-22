@@ -193,8 +193,7 @@
 <div class="body">
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="canvas"
-		class:grabbing={pz.dragging}
+		class={['canvas', { grabbing: pz.dragging }]}
 		bind:this={canvas}
 		bind:clientWidth={cw}
 		bind:clientHeight={ch}
@@ -204,10 +203,10 @@
 		<svg>
 			<g class="grid">
 				{#each gridLines.xs as x (x)}
-					<line x1={sx(x)} x2={sx(x)} y1="0" y2={ch} class:axis={Math.abs(x) < 1e-9} />
+					<line x1={sx(x)} x2={sx(x)} y1="0" y2={ch} class={{ axis: Math.abs(x) < 1e-9 }} />
 				{/each}
 				{#each gridLines.ys as y (y)}
-					<line y1={sy(y)} y2={sy(y)} x1="0" x2={cw} class:axis={Math.abs(y) < 1e-9} />
+					<line y1={sy(y)} y2={sy(y)} x1="0" x2={cw} class={{ axis: Math.abs(y) < 1e-9 }} />
 				{/each}
 			</g>
 			{#each drawOrder as o, i (i)}
@@ -216,9 +215,11 @@
 					d={pathData(o)}
 					stroke={categoryColor(o.category)}
 					fill={o.closed ? categoryColor(o.category) : 'none'}
-					class:inactive={!o.live}
-					class:ignore={o.ignoreRaycast}
-					class:hover={hovered === o.nodePath || isSelected(o)}
+					class={{
+						inactive: !o.live,
+						ignore: o.ignoreRaycast,
+						hover: hovered === o.nodePath || isSelected(o)
+					}}
 					onpointerenter={() => (hovered = o.nodePath)}
 					onpointerleave={() => (hovered = null)}
 				/>
@@ -229,12 +230,14 @@
 	<aside class="panel" bind:this={panelEl}>
 		<ul>
 			{#each entries as os (os[0].nodePath)}
-				{@const o = os[0]}
+				{const o = $derived(os[0])}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 				<li
-					class:hover={hovered === o.nodePath}
-					class:selected={isSelected(o)}
-					class:inactive={!os.some((x) => x.live)}
+					class={{
+						hover: hovered === o.nodePath,
+						selected: isSelected(o),
+						inactive: !os.some((x) => x.live)
+					}}
 					onpointerenter={() => (hovered = o.nodePath)}
 					onpointerleave={() => (hovered = null)}
 					onclick={() => select(isSelected(o) ? null : o.nodePath)}

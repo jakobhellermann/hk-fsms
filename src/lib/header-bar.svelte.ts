@@ -17,7 +17,8 @@ export function provideHeaderBar(): { readonly bar: Snippet | undefined } {
 	setContext<HeaderBarSlot>(KEY, {
 		show: (next) => (bar = next),
 		hide: (old) => {
-			if (bar === old) bar = undefined;
+			// runs in a teardown, where plain reads see the value from before this flush's `show`
+			if ($state.eager(bar) === old) bar = undefined;
 		}
 	});
 	return {

@@ -145,7 +145,7 @@
 {#snippet groupList(groups: SceneGroup<SceneRow>[], ns: string)}
 	<ul class="grouplist">
 		{#each groups as g (g.prefix)}
-			{@const key = `${game}:${ns}:${g.prefix}`}
+			{const key = $derived(`${game}:${ns}:${g.prefix}`)}
 			<li>
 				{#if g.group}
 					<details
@@ -165,7 +165,7 @@
 						</ul>
 					</details>
 				{:else}
-					{@const s = g.items[0]}
+					{const s = $derived(g.items[0])}
 					<span class="single">
 						<a class="rowlink" href={sceneHref(s)} title={s.file}>{s.name}</a>
 						<span class="dim badge">{s.count}</span>

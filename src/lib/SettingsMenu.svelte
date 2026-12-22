@@ -15,8 +15,7 @@
 
 <div class="menu" bind:this={root}>
 	<button
-		class="toggle"
-		class:active={open}
+		class={['toggle', { active: open }]}
 		aria-label={label}
 		aria-expanded={open}
 		onclick={() => (open = !open)}

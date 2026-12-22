@@ -152,7 +152,7 @@
 		<div class="cmt">// component disabled: this FSM does not run until something enables it</div>
 	{/if}
 	{#if model.template_name}
-		{@const href = templateLinks?.named(model.template_name)}
+		{const href = $derived(templateLinks?.named(model.template_name))}
 		<div class="cmt">
 			// uses template: {#if href}<a {href}>
 					{model.template_name}
@@ -164,14 +164,19 @@
 
 	{#each model.global_transitions as t (t.event + t.to_state)}
 		<div
-			class="i1 shead"
+			class={[
+				'i1 shead',
+				{
+					flash: flashGlobal?.event === t.event && flashGlobal.target === t.to_state,
+					anchored:
+						anchored != null &&
+						'event' in anchored &&
+						anchored.event === t.event &&
+						anchored.target === t.to_state
+				}
+			]}
 			data-gt-event={t.event}
 			data-gt-target={t.to_state}
-			class:flash={flashGlobal?.event === t.event && flashGlobal.target === t.to_state}
-			class:anchored={anchored != null &&
-				'event' in anchored &&
-				anchored.event === t.event &&
-				anchored.target === t.to_state}
 		>
 			<span class="kw">on</span> <span class="event">{t.event}</span>
 			<span class="arrow">-></span>
@@ -187,13 +192,18 @@
 	{#each model.states as s (s.name)}
 		<div class="blank"></div>
 		<div
-			class="i1 shead"
+			class={[
+				'i1 shead',
+				{
+					flash: flash?.state === s.name && flash.action == null,
+					anchored:
+						anchored != null &&
+						'state' in anchored &&
+						anchored.state === s.name &&
+						anchored.action == null
+				}
+			]}
 			data-state={s.name}
-			class:flash={flash?.state === s.name && flash.action == null}
-			class:anchored={anchored != null &&
-				'state' in anchored &&
-				anchored.state === s.name &&
-				anchored.action == null}
 		>
 			<!-- gutter after the text (see StateBody): the code renders with white-space: pre-wrap, so
 			     markup whitespace is significant and would shift `state X {` right if it came first -->
@@ -224,7 +234,7 @@
 	<!-- inspector-exposed first, in their own paragraph: those are the ones an
 	     instance of a template can set, so they are where two instances differ -->
 	{#each [true, false] as exposed (exposed)}
-		{@const group = model.variables.filter((v) => v.show_in_inspector === exposed)}
+		{const group = $derived(model.variables.filter((v) => v.show_in_inspector === exposed))}
 		{#if group.length}
 			<div class="blank"></div>
 			{#each group as v (v.category + v.name)}
