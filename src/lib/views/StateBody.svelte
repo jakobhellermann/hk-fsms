@@ -70,6 +70,9 @@
 	const varDefaults = $derived(
 		new Map(model.variables.map((v) => [v.name, fmtCallValue(v.value)]))
 	);
+	// name of the variable a token references, for highlighting its other usages
+	const tokenVar = (t: Token): string | null => (t.cls === 'var' ? varRefName(t.text) : null);
+
 	// hover text for a token: a var reference shows its variable's default, else its own title
 	function tokenTitle(t: Token): string | undefined {
 		if (t.cls === 'var') {
@@ -103,6 +106,7 @@
 		{#each actionTokens(a, tooltips[a.class]) as t, k (k)}{#if t.param && links.has(t.param)}{const targets =
 					$derived(links.get(t.param)!)}<a
 					class="{t.cls} range"
+					data-var={tokenVar(t)}
 					href={colliderLinks!.href(targets)}
 					title="show {targets.join(', ')} in the colliders view"
 				>
@@ -135,7 +139,7 @@
 					sourceRef(a, t.param)!
 				)}<a class={t.cls} href={sourceHref(game, ref.type, ref.member)} title={tokenTitle(t)}>
 					{t.text}
-				</a>{:else}<span class={t.cls} title={tokenTitle(t)}>
+				</a>{:else}<span class={t.cls} title={tokenTitle(t)} data-var={tokenVar(t)}>
 					{t.text}
 				</span>{/if}{/each}{#if !a.enabled}<span class="cmt">{' // disabled'}</span>{/if}
 		<!-- gutter comes last, adjacent: `.line` renders with white-space: pre-wrap, where

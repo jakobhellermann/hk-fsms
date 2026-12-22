@@ -17,6 +17,7 @@
 	import { anchorFragment, anchorUrl, copyText, resolveAnchor, type FsmAnchor } from '$lib/anchor';
 	import GraphSvg from '$lib/graph/GraphSvg.svelte';
 	import StateBody from './StateBody.svelte';
+	import { highlightVars } from '$lib/varHighlight';
 	import { PanZoom } from '$lib/panzoom.svelte';
 	import SettingsMenu from '$lib/SettingsMenu.svelte';
 	import { useHeaderBar } from '$lib/header-bar.svelte';
@@ -255,7 +256,7 @@
 				</button>
 				<button class="close" onclick={() => select(null)} aria-label="close">×</button>
 			</div>
-			<div class="code">
+			<div class="code" {@attach highlightVars}>
 				<StateBody
 					state={selectedState}
 					{model}

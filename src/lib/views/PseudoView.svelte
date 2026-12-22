@@ -12,6 +12,7 @@
 		type GlobalAnchor
 	} from '$lib/anchor';
 	import StateBody from './StateBody.svelte';
+	import { highlightVars } from '$lib/varHighlight';
 	import { getContext } from 'svelte';
 	import { TEMPLATE_LINKS, type TemplateLinks } from '$lib/templates';
 
@@ -143,6 +144,7 @@
 <div
 	class="code"
 	bind:this={root}
+	{@attach highlightVars}
 	tabindex="0"
 	role="region"
 	aria-label="pseudocode"
@@ -239,7 +241,9 @@
 			<div class="blank"></div>
 			{#each group as v (v.category + v.name)}
 				<div class="i1">
-					<span class="kw">var</span> <span class="var">{v.name}</span><span class="cmt">
+					<span class="kw">var</span> <span class="var" data-var={v.name}>{v.name}</span><span
+						class="cmt"
+					>
 						: {v.category} =
 					</span>
 					{fmtCallValue(v.value)}
