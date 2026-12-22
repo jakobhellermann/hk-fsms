@@ -187,8 +187,10 @@
 				<a
 					class="crumb"
 					class:active={scene === null && sourceClass === null}
-					href="{base}/{segment}">{gameLabel}</a
+					href="{base}/{segment}"
 				>
+					{gameLabel}
+				</a>
 				{#if sourceClass !== null}
 					<span class="sep">›</span>
 					<span class="crumb active" title={sourceClass}>{sourceClass.split('.').pop()}</span>

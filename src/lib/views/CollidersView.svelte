@@ -185,9 +185,9 @@
 		</label>
 	{/each}
 	{#if hasExternal}
-		<label title="objects the FSM references outside its own"
-			><input type="checkbox" bind:checked={showExternal} /> external</label
-		>
+		<label title="objects the FSM references outside its own">
+			<input type="checkbox" bind:checked={showExternal} /> external
+		</label>
 	{/if}
 </div>
 <div class="body">

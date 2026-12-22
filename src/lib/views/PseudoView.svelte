@@ -129,8 +129,10 @@
 			role="button"
 			tabindex="0"
 			onclick={() => goto(name)}
-			onkeydown={(e) => e.key === 'Enter' && goto(name)}>{name}</span
+			onkeydown={(e) => e.key === 'Enter' && goto(name)}
 		>
+			{name}
+		</span>
 	{:else}
 		<span class="cmt">(none)</span>
 	{/if}
@@ -152,8 +154,9 @@
 	{#if model.template_name}
 		{@const href = templateLinks?.named(model.template_name)}
 		<div class="cmt">
-			// uses template: {#if href}<a {href}>{model.template_name}</a
-				>{:else}{model.template_name}{/if}
+			// uses template: {#if href}<a {href}>
+					{model.template_name}
+				</a>{:else}{model.template_name}{/if}
 		</div>
 	{/if}
 	<div><span class="kw">fsm</span> <span class="name">{model.name}</span> {'{'}</div>
@@ -226,9 +229,9 @@
 			<div class="blank"></div>
 			{#each group as v (v.category + v.name)}
 				<div class="i1">
-					<span class="kw">var</span> <span class="var">{v.name}</span><span class="cmt"
-						>: {v.category} =</span
-					>
+					<span class="kw">var</span> <span class="var">{v.name}</span><span class="cmt">
+						: {v.category} =
+					</span>
 					{fmtCallValue(v.value)}
 				</div>
 			{/each}

@@ -114,8 +114,10 @@
 				<li>
 					<a href={fsmHref(f)}>{f.name}</a>{#if f.name === 'Control'}<span
 							class="star"
-							title="main Control FSM">★</span
-						>{/if}
+							title="main Control FSM"
+						>
+							★
+						</span>{/if}
 				</li>
 			{/each}
 		</ul>

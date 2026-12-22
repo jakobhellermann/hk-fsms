@@ -250,8 +250,10 @@
 					class="copy"
 					title="copy link to this state"
 					aria-label="copy link to state {selectedState.name}"
-					onclick={() => linkAnchor(selectedState.name, null)}>#</button
+					onclick={() => linkAnchor(selectedState.name, null)}
 				>
+					#
+				</button>
 				<button class="close" onclick={() => select(null)} aria-label="close">×</button>
 			</div>
 			<div class="code">
@@ -281,8 +283,9 @@
 					<button
 						class:active={layoutCfg.edgeStyle === s}
 						onclick={() => (layoutCfg.edgeStyle = s as EdgeStyle)}
-						>{s === 'routed' ? 'edge' : s === 'bottom' ? 'vertical' : s}</button
 					>
+						{s === 'routed' ? 'edge' : s === 'bottom' ? 'vertical' : s}
+					</button>
 				{/each}
 			</div>
 			<label>

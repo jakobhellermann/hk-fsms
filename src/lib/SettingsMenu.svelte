@@ -19,8 +19,10 @@
 		class:active={open}
 		aria-label={label}
 		aria-expanded={open}
-		onclick={() => (open = !open)}>⚙</button
+		onclick={() => (open = !open)}
 	>
+		⚙
+	</button>
 	{#if open}
 		<div class="dropdown">{@render children()}</div>
 	{/if}

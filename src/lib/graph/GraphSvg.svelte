@@ -71,8 +71,10 @@
 				class="elabel"
 				class:hot
 				text-anchor="middle"
-				opacity={selected == null || hot ? 1 : 0.2}>{e.label === 'FINISHED' ? '' : e.label}</text
+				opacity={selected == null || hot ? 1 : 0.2}
 			>
+				{e.label === 'FINISHED' ? '' : e.label}
+			</text>
 		{:else}
 			<path
 				d={edgePath(e, edgeStyle)}
@@ -134,15 +136,17 @@
 						text-anchor="middle"
 						class="nlabel"
 						class:sel={selected === s.name}
-						style="pointer-events: none">{s.name}</text
+						style="pointer-events: none"
 					>
+						{s.name}
+					</text>
 					{#if s.event && s.event !== 'FINISHED' && j < n.chain.length - 1}
-						<text x={n.x + n.w + 4} y={n.y + PAD_Y + (j + 1) * ROW_H - 2} class="chain-arrow"
-							>↓</text
-						>
-						<text x={n.x + n.w + 14} y={n.y + PAD_Y + (j + 1) * ROW_H + 2} class="chain-event"
-							>{s.event}</text
-						>
+						<text x={n.x + n.w + 4} y={n.y + PAD_Y + (j + 1) * ROW_H - 2} class="chain-arrow">
+							↓
+						</text>
+						<text x={n.x + n.w + 14} y={n.y + PAD_Y + (j + 1) * ROW_H + 2} class="chain-event">
+							{s.event}
+						</text>
 					{/if}
 				{/each}
 			{:else}
@@ -166,8 +170,10 @@
 					text-anchor="middle"
 					class="nlabel"
 					class:sel={selected === n.id}
-					style="pointer-events: none">{n.label}</text
+					style="pointer-events: none"
 				>
+					{n.label}
+				</text>
 			{/if}
 			{#each n.rows as r (r.event + r.to)}
 				<!-- a chain's exit transitions all leave from its LAST state, so highlight the ports

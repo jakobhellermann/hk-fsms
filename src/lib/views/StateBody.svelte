@@ -100,28 +100,37 @@
 					links.get(t.param)!}<a
 					class="{t.cls} range"
 					href={colliderLinks!.href(targets)}
-					title="show {targets.join(', ')} in the colliders view">{t.text}</a
-				>{:else if t.event}{@const target = eventTarget(t.event)}{#if target}<span
+					title="show {targets.join(', ')} in the colliders view"
+				>
+					{t.text}
+				</a>{:else if t.event}{@const target = eventTarget(t.event)}{#if target}<span
 						class="event link"
 						role="button"
 						tabindex="0"
 						title={t.title}
 						onclick={() => onnavigate(target)}
 						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && onnavigate(target)}
-						>{t.text}</span
-					>{:else}<span class={t.cls} title={tokenTitle(t)}>{t.text}</span
-					>{/if}{:else if t.template}{@const href = templateLinks?.ref(
+					>
+						{t.text}
+					</span>{:else}<span class={t.cls} title={tokenTitle(t)}>
+						{t.text}
+					</span>{/if}{:else if t.template}{@const href = templateLinks?.ref(
 					t.template,
 					model
 				)}{#if href}<a class={t.cls} {href} title="open the template">{t.text}</a>{:else}<span
 						class={t.cls}
-						title={tokenTitle(t)}>{t.text}</span
-					>{/if}{:else if t.cls === 'act'}<a
+						title={tokenTitle(t)}
+					>
+						{t.text}
+					</span>{/if}{:else if t.cls === 'act'}<a
 					class="act"
 					href="{base}/{page.params.game}/source/{encodeURIComponent(a.class)}"
-					title={tokenTitle(t)}>{t.text}</a
-				>{:else}<span class={t.cls} title={tokenTitle(t)}>{t.text}</span
-				>{/if}{/each}{#if !a.enabled}<span class="cmt">{' // disabled'}</span>{/if}
+					title={tokenTitle(t)}
+				>
+					{t.text}
+				</a>{:else}<span class={t.cls} title={tokenTitle(t)}>
+					{t.text}
+				</span>{/if}{/each}{#if !a.enabled}<span class="cmt">{' // disabled'}</span>{/if}
 		<!-- gutter comes last, adjacent: `.line` renders with white-space: pre-wrap, where
 		     inter-element whitespace is significant — a button before the tokens would shift the code
 		     right by the collapsed spaces around it (a trailing space just hangs). The button spans
@@ -149,8 +158,9 @@
 				tabindex="0"
 				onclick={() => onnavigate(t.to_state)}
 				onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && onnavigate(t.to_state)}
-				>{t.to_state}</span
 			>
+				{t.to_state}
+			</span>
 		{:else}
 			<span class="cmt">(none)</span>
 		{/if}

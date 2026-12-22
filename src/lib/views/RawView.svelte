@@ -175,8 +175,9 @@
 						{#if a.custom_name && a.custom_name !== short(a.class)}
 							<span class="dim">"{a.custom_name}"</span>
 						{/if}
-						{#if !a.enabled}<span class="dim" title={glossary.disabled}>(disabled)</span
-							>{/if}<button
+						{#if !a.enabled}<span class="dim" title={glossary.disabled}>
+								(disabled)
+							</span>{/if}<button
 							class="anch"
 							title="copy link to this action"
 							aria-label="copy link to {short(a.class)} in state {s.name}"

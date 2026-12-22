@@ -47,7 +47,8 @@
 	}
 
 	function scrollToHash(_: HTMLElement) {
-		if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+		if (location.hash)
+			document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 	}
 
 	const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
@@ -114,12 +115,12 @@
 			<pre use:scrollToHash>{#each lines(type) as line, i (i)}<div
 						class="ln"
 						class:target={target === `L${i + 1}` || line.anchors.includes(target)}
-						id="L{i + 1}">{#each line.anchors as id (id)}<span
-								class="anchor"
-								{id}></span
-							>{/each}{#each line.segments as s, j (j)}{#if s.href}<a class="t-{s.kind}" href={s.href}
-									>{s.text}</a
-								>{:else if s.kind}<span class="t-{s.kind}">{s.text}</span>{:else}{s.text}{/if}{/each}</div>{/each}</pre>
+						id="L{i + 1}">{#each line.anchors as id (id)}<span class="anchor" {id}
+							></span>{/each}{#each line.segments as s, j (j)}{#if s.href}<a
+									class="t-{s.kind}"
+									href={s.href}>{s.text}</a
+								>{:else if s.kind}<span class="t-{s.kind}">{s.text}</span
+								>{:else}{s.text}{/if}{/each}</div>{/each}</pre>
 		{:catch e}
 			<p class="err">{e}</p>
 		{/await}
