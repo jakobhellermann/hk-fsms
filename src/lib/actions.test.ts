@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCosmetic } from './actions';
+import { isCosmetic, sourceRef } from './actions';
 import type { Action, ParamValue } from './model';
 
 const action = (cls: string, params: Record<string, ParamValue> = {}): Action => ({
@@ -48,5 +48,26 @@ describe('isCosmetic', () => {
 			storeAudioClip: { type: 'PackedVar', value: null }
 		});
 		expect(isCosmetic(storesNowhere)).toBe(true);
+	});
+});
+
+describe('sourceRef', () => {
+	const str = (value: string): ParamValue => ({
+		type: 'FsmString',
+		value: { kind: 'Literal', value }
+	});
+	const call = action('HutongGames.PlayMaker.Actions.CallMethodProper', {
+		behaviour: str('ReelbugSource'),
+		methodName: str('get_CanCatchReelbug'),
+		everyFrame: { type: 'Bool', value: false }
+	});
+
+	it('names the behaviour class and the called member, accessors by their property', () => {
+		expect(sourceRef(call, 'behaviour')).toEqual({ type: 'ReelbugSource' });
+		expect(sourceRef(call, 'methodName')).toEqual({
+			type: 'ReelbugSource',
+			member: 'CanCatchReelbug'
+		});
+		expect(sourceRef(call, 'everyFrame')).toBeUndefined();
 	});
 });

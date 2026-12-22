@@ -197,6 +197,33 @@ export function setter(a: Action): { target: Param; value: Param } | undefined {
 	return undefined;
 }
 
+const literal = (v: ParamValue | undefined): string | undefined =>
+	v?.type === 'FsmString' && v.value.kind === 'Literal' && v.value.value
+		? v.value.value
+		: undefined;
+
+/** A class, or one of its members, named by an action param. */
+export interface SourceRef {
+	/** reflection name */
+	type: string;
+	member?: string;
+}
+
+/**
+ * The class or member a param names by string (`CallMethodProper`'s `behaviour` and `methodName`,
+ * `EnableBehaviour`'s `behaviour`), for linking it to the decompiled source. An accessor
+ * (`get_X`/`set_X`) points at its property `X`.
+ */
+export function sourceRef(a: Action, param: string): SourceRef | undefined {
+	if (param !== 'behaviour' && param !== 'methodName') return undefined;
+	const type = literal(value(a, 'behaviour'));
+	if (!type) return undefined;
+	if (param === 'behaviour') return { type };
+
+	const method = literal(value(a, 'methodName'));
+	return method ? { type, member: method.replace(/^[gs]et_/, '') } : undefined;
+}
+
 /** params the action writes a variable through */
 function storeParams(a: Action): Param[] {
 	// `store<Noun>` (and bare `store`) is the write convention; `stored<Noun>` (past participle, lower

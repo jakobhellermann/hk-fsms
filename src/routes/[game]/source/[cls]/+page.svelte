@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { segmentLines, symbolOf, type DecompiledType } from 'ilspy-wasm-cache';
+	import { sourceHref } from '$lib/data';
 	import { source } from '$lib/source/source.svelte';
 	import type { PageProps } from './$types';
 
@@ -38,7 +38,7 @@
 			const at = declared.get(id);
 			if (at !== undefined) return at === line ? null : `#L${at}`;
 			if (symbol.type === type.type) return null;
-			return `${base}/${params.game}/source/${encodeURIComponent(symbol.type)}#t${symbol.token}`;
+			return sourceHref(params.game, symbol.type, `t${symbol.token}`);
 		};
 		return segmentLines(type).map((segments, i) => ({
 			anchors: anchors.get(i + 1) ?? [],

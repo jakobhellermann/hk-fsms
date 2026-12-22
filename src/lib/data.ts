@@ -23,6 +23,12 @@ export function goLeaf(path: string): string {
 	return path === '' ? '(scene root)' : (path.split('/').pop() ?? path);
 }
 
+/** link to the decompiled source of a type, optionally at an anchor (member name, `t<token>`) */
+export function sourceHref(game: string, type: string, anchor?: string): string {
+	const at = anchor ? `#${encodeURIComponent(anchor)}` : '';
+	return `${base}/${game}/source/${encodeURIComponent(type)}${at}`;
+}
+
 /**
  * Encode a value for a URL while keeping `/` as a real path separator. A scene/bundle file may
  * itself contain `/` (e.g. `scenes_scenes_scenes/foo.bundle`); we deliberately DON'T escape it to

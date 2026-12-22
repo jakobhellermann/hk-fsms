@@ -2,10 +2,10 @@
 	import type { FsmModel, State } from '$lib/model';
 	import { actionTokens, type Token } from '$lib/pseudo';
 	import { fmtCallValue, varRefName } from '$lib/fmt';
-	import { isCosmetic, isDeadAction } from '$lib/actions';
+	import { isCosmetic, isDeadAction, sourceRef } from '$lib/actions';
+	import { sourceHref } from '$lib/data';
 	import { viewSettings } from '$lib/settings.svelte';
 	import type { Tooltips } from '$lib/tooltips';
-	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { COLLIDER_LINKS, type ColliderLinks, linkTargets } from '$lib/colliders';
@@ -63,6 +63,8 @@
 			.map((a, i) => ({ a, i }))
 			.filter(({ a }) => !(viewSettings.hideCosmetic && isCosmetic(a)))
 	);
+
+	const game = $derived(page.params.game!);
 
 	// variable name → formatted authored default, for the hover on `var "X"` references
 	const varDefaults = $derived(
@@ -125,9 +127,13 @@
 						{t.text}
 					</span>{/if}{:else if t.cls === 'act'}<a
 					class="act"
-					href="{base}/{page.params.game}/source/{encodeURIComponent(a.class)}"
+					href={sourceHref(game, a.class)}
 					title={tokenTitle(t)}
 				>
+					{t.text}
+				</a>{:else if t.param && sourceRef(a, t.param)}{const ref = $derived(
+					sourceRef(a, t.param)!
+				)}<a class={t.cls} href={sourceHref(game, ref.type, ref.member)} title={tokenTitle(t)}>
 					{t.text}
 				</a>{:else}<span class={t.cls} title={tokenTitle(t)}>
 					{t.text}
